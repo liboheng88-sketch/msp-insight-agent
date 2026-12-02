@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MSP Insight Agent</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand">MSP Insight Agent <span class="sub">evidence-backed customer reports</span></div>
+    <div id="who" class="who"></div>
+  </header>
+
+  <main>
+    <section id="login" class="card narrow hidden">
+      <h2>Sign in</h2>
+      <form id="login-form">
+        <label>Email <input id="email" type="email" autocomplete="username" required></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+        <p id="login-error" class="error"></p>
+      </form>
+    </section>
+
+    <section id="portfolio" class="hidden">
+      <div class="toolbar">
+        <h2>Customers</h2>
+        <label>Report month <input id="period" type="month"></label>
+        <button id="refresh" class="secondary">Refresh</button>
+      </div>
+      <table class="grid">
+        <thead><tr><th>Customer</th><th>Status</th><th>Review rounds</th><th>Recommendations</th><th>Run time</th><th></th></tr></thead>
+        <tbody id="tenant-rows"></tbody>
+      </table>
+      <p class="hint">Generating a report takes about one to two minutes. The page refreshes automatically while a report is running.</p>
+    </section>
+
+    <section id="detail" class="hidden">
+      <div class="toolbar">
+        <button id="back" class="secondary">&larr; Customers</button>
+        <h2 id="detail-title"></h2>
+        <span id="detail-state" class="badge"></span>
+      </div>
+      <div class="layout">
+        <article id="report" class="card report"></article>
+        <aside class="side">
+          <div class="card">
+            <h3>Evidence</h3>
+            <div id="evidence-panel" class="evidence"><p class="hint">Click any highlighted figure in the report to see where it comes from.</p></div>
+          </div>
+          <div class="card">
+            <h3>Reviewer history</h3>
+            <ol id="review-history" class="history"></ol>
+          </div>
+          <div class="card">
+            <h3>Last period's recommendations</h3>
+            <ul id="tracking" class="tracking"></ul>
+          </div>
+          <div class="card">
+            <h3>Approval</h3>
+            <div id="approval"></div>
+            <textarea id="approve-comment" placeholder="Comment for the record (optional)"></textarea>
+            <button id="approve">Approve for customer delivery</button>
+            <p id="approve-msg" class="hint"></p>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

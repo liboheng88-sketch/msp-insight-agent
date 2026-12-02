@@ -1,0 +1,45 @@
+[
+  {
+    "name": "get_cost_by_service",
+    "description": "Read-only. Monthly AWS cost grouped by service for the report month and the previous month (Cost Explorer).",
+    "inputSchema": {"type": "object", "properties": {
+      "tenant_id": {"type": "string", "description": "Tenant id, e.g. demo-a"},
+      "period": {"type": "string", "description": "Report month YYYY-MM"}}, "required": ["tenant_id", "period"]}
+  },
+  {
+    "name": "get_sp_ri_coverage",
+    "description": "Read-only. Savings Plans coverage and utilization, Reserved Instance coverage, and the AWS Compute Savings Plans purchase recommendation.",
+    "inputSchema": {"type": "object", "properties": {
+      "tenant_id": {"type": "string"}, "period": {"type": "string"}}, "required": ["tenant_id", "period"]}
+  },
+  {
+    "name": "list_compute",
+    "description": "Read-only. EC2 instances, EBS volumes and Elastic IP addresses in the customer region.",
+    "inputSchema": {"type": "object", "properties": {
+      "tenant_id": {"type": "string"}, "period": {"type": "string"}}, "required": ["tenant_id", "period"]}
+  },
+  {
+    "name": "get_iam_hygiene",
+    "description": "Read-only. IAM credential report (MFA status, access key age).",
+    "inputSchema": {"type": "object", "properties": {
+      "tenant_id": {"type": "string"}, "period": {"type": "string"}}, "required": ["tenant_id", "period"]}
+  },
+  {
+    "name": "get_security_findings",
+    "description": "Read-only. GuardDuty detectors and active findings.",
+    "inputSchema": {"type": "object", "properties": {
+      "tenant_id": {"type": "string"}, "period": {"type": "string"}}, "required": ["tenant_id", "period"]}
+  },
+  {
+    "name": "get_health_events",
+    "description": "Read-only. AWS Health events for the report month (requires Business Support or higher).",
+    "inputSchema": {"type": "object", "properties": {
+      "tenant_id": {"type": "string"}, "period": {"type": "string"}}, "required": ["tenant_id", "period"]}
+  },
+  {
+    "name": "delete_unattached_volume",
+    "description": "WRITE action. Present only to demonstrate that AgentCore Policy denies write actions at the gateway. Never permitted.",
+    "inputSchema": {"type": "object", "properties": {
+      "tenant_id": {"type": "string"}, "volume_id": {"type": "string"}}, "required": ["tenant_id", "volume_id"]}
+  }
+]

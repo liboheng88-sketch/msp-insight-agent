@@ -1,0 +1,88 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: MSP Insight Agent - Gateway tool Lambda (read-only collectors) and the Gateway service role.
+
+Parameters:
+  CodeBucket:
+    Type: String
+  ToolsCodeKey:
+    Type: String
+    Description: S3 key of the tools Lambda zip (built by scripts/build_runtime_zip.sh).
+  ReadOnlyRoleName:
+    Type: String
+    Default: MspInsightAgentReadOnly
+
+Resources:
+  ToolsFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: msp-insight-tools-lambda-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+      Policies:
+        - PolicyName: msp-insight-tools
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AssumeCustomerReadOnly
+                Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !Sub "arn:${AWS::Partition}:iam::*:role/${ReadOnlyRoleName}"
+              - Sid: TenantConfig
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/msp-insight/tenants/*"
+              - Sid: DecryptTenantSecrets
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: "*"
+                Condition:
+                  StringEquals: {kms:ViaService: !Sub "ssm.${AWS::Region}.amazonaws.com"}
+
+  ToolsFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: msp-insight-tools
+      Description: MSP Insight Agent read-only collection tools behind AgentCore Gateway
+      Runtime: python3.12
+      Architectures: [arm64]
+      Handler: msp_insight.tools_lambda.handler
+      Timeout: 120
+      MemorySize: 512
+      Role: !GetAtt ToolsFunctionRole.Arn
+      Code:
+        S3Bucket: !Ref CodeBucket
+        S3Key: !Ref ToolsCodeKey
+
+  GatewayServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: msp-insight-gateway-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {aws:SourceAccount: !Ref AWS::AccountId}
+              ArnLike: {aws:SourceArn: !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/*"}
+      Policies:
+        - PolicyName: invoke-tools
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt ToolsFunction.Arn
+
+Outputs:
+  ToolsFunctionArn:
+    Value: !GetAtt ToolsFunction.Arn
+  GatewayServiceRoleArn:
+    Value: !GetAtt GatewayServiceRole.Arn

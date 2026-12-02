@@ -15,7 +15,7 @@ from pathlib import Path
 os.environ.setdefault("AWS_REGION", "us-east-1")
 os.environ.setdefault("AWS_DEFAULT_REGION", os.environ["AWS_REGION"])
 
-from msp_insight.app import load_tenant  # noqa: E402
+from msp_insight.tenants import load_tenant  # noqa: E402
 from msp_insight.collectors import assume_customer_session, collect_online  # noqa: E402
 from msp_insight.pipeline import run_report  # noqa: E402
 from msp_insight.tracking import LocalTracker  # noqa: E402

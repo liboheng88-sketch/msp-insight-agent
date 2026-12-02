@@ -107,45 +107,47 @@ def _paginate(client, op: str, key: str, **kwargs) -> list[Any]:
     return out
 
 
-def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_session: boto3.Session | None = None,
-                   linked_account: str | None = None) -> RawBundle:
-    """Collect all datasets.
+def _ce_client(session: boto3.Session, billing_session: boto3.Session | None):
+    return (billing_session or session).client("ce", region_name="us-east-1")
 
-    ``billing_session``/``linked_account``: when the customer is a linked account under the
-    MSP payer, Cost Explorer is called from the payer and filtered by LINKED_ACCOUNT.
-    """
-    bundle = RawBundle(tenant_id, period)
-    prev_start, start, end = period_bounds(period)
-    ce = (billing_session or session).client("ce", region_name="us-east-1")
-    ce_filter = {"Dimensions": {"Key": "LINKED_ACCOUNT", "Values": [linked_account]}} if linked_account else None
 
-    def ce_call(name: str, fn, filterable: bool = True, **kw):
-        if ce_filter and filterable:
-            kw["Filter"] = ce_filter
-        try:
-            bundle.put(name, fn(**kw), f"api:ce:{name}")
-        except Exception as e:  # noqa: BLE001 - record, never invent
-            bundle.mark_unavailable(name, f"{type(e).__name__}: {e}")
+def _ce_call(bundle: RawBundle, name: str, fn, linked_account: str | None, filterable: bool = True, **kw) -> None:
+    if linked_account and filterable:
+        kw["Filter"] = {"Dimensions": {"Key": "LINKED_ACCOUNT", "Values": [linked_account]}}
+    try:
+        bundle.put(name, fn(**kw), f"api:ce:{name}")
+    except Exception as e:  # noqa: BLE001 - record, never invent
+        bundle.mark_unavailable(name, f"{type(e).__name__}: {e}")
 
-    ce_call("ce_cost_by_service", ce.get_cost_and_usage,
-            TimePeriod={"Start": prev_start, "End": end}, Granularity="MONTHLY",
-            Metrics=["UnblendedCost"], GroupBy=[{"Type": "DIMENSION", "Key": "SERVICE"}])
-    ce_call("ce_sp_coverage", ce.get_savings_plans_coverage,
-            TimePeriod={"Start": start, "End": end}, Granularity="MONTHLY")
-    ce_call("ce_sp_utilization", ce.get_savings_plans_utilization,
-            TimePeriod={"Start": start, "End": end}, Granularity="MONTHLY")
-    ce_call("ce_ri_coverage", ce.get_reservation_coverage,
-            TimePeriod={"Start": start, "End": end}, Granularity="MONTHLY")
+
+def tool_cost_by_service(bundle, session, billing_session=None, linked_account=None) -> None:
+    prev_start, _, end = period_bounds(bundle.period)
+    ce = _ce_client(session, billing_session)
+    _ce_call(bundle, "ce_cost_by_service", ce.get_cost_and_usage, linked_account,
+             TimePeriod={"Start": prev_start, "End": end}, Granularity="MONTHLY",
+             Metrics=["UnblendedCost"], GroupBy=[{"Type": "DIMENSION", "Key": "SERVICE"}])
+
+
+def tool_sp_ri_coverage(bundle, session, billing_session=None, linked_account=None) -> None:
+    _, start, end = period_bounds(bundle.period)
+    ce = _ce_client(session, billing_session)
+    tp = {"Start": start, "End": end}
+    _ce_call(bundle, "ce_sp_coverage", ce.get_savings_plans_coverage, linked_account, TimePeriod=tp,
+             Granularity="MONTHLY")
+    _ce_call(bundle, "ce_sp_utilization", ce.get_savings_plans_utilization, linked_account, TimePeriod=tp,
+             Granularity="MONTHLY")
+    _ce_call(bundle, "ce_ri_coverage", ce.get_reservation_coverage, linked_account, TimePeriod=tp,
+             Granularity="MONTHLY")
     # recommendation is computed by AWS for the calling account scope; linked-account filtering is not applied
-    ce_call("ce_sp_recommendation", ce.get_savings_plans_purchase_recommendation, filterable=False,
-            SavingsPlansType="COMPUTE_SP", TermInYears="ONE_YEAR", PaymentOption="NO_UPFRONT",
-            LookbackPeriodInDays="THIRTY_DAYS")
+    _ce_call(bundle, "ce_sp_recommendation", ce.get_savings_plans_purchase_recommendation, linked_account,
+             filterable=False, SavingsPlansType="COMPUTE_SP", TermInYears="ONE_YEAR", PaymentOption="NO_UPFRONT",
+             LookbackPeriodInDays="THIRTY_DAYS")
 
+
+def tool_list_compute(bundle, session, billing_session=None, linked_account=None) -> None:
     ec2 = session.client("ec2")
-    for name, op, key in (
-        ("ec2_instances", "describe_instances", "Reservations"),
-        ("ec2_volumes", "describe_volumes", "Volumes"),
-    ):
+    for name, op, key in (("ec2_instances", "describe_instances", "Reservations"),
+                          ("ec2_volumes", "describe_volumes", "Volumes")):
         try:
             bundle.put(name, _paginate(ec2, op, key), f"api:ec2:{op}:{session.region_name}")
         except Exception as e:  # noqa: BLE001
@@ -156,6 +158,8 @@ def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_
     except Exception as e:  # noqa: BLE001
         bundle.mark_unavailable("ec2_addresses", f"{type(e).__name__}: {e}")
 
+
+def tool_iam_hygiene(bundle, session, billing_session=None, linked_account=None) -> None:
     iam = session.client("iam")
     try:
         # the report is generated asynchronously: poll until COMPLETE (max ~60 s), never use a stale state
@@ -168,6 +172,8 @@ def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_
     except Exception as e:  # noqa: BLE001 - still declared unavailable rather than guessed
         bundle.mark_unavailable("iam_credential_report", f"{type(e).__name__}: {e}")
 
+
+def tool_security_findings(bundle, session, billing_session=None, linked_account=None) -> None:
     gd = session.client("guardduty")
     try:
         findings: list[Any] = []
@@ -182,6 +188,9 @@ def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_
     except Exception as e:  # noqa: BLE001
         bundle.mark_unavailable("guardduty_findings", f"{type(e).__name__}: {e}")
 
+
+def tool_health_events(bundle, session, billing_session=None, linked_account=None) -> None:
+    _, start, end = period_bounds(bundle.period)
     try:
         health = session.client("health", region_name="us-east-1")
         bundle.put("health_events", _paginate(health, "describe_events", "events",
@@ -189,6 +198,29 @@ def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_
                    "api:health:describe_events")
     except Exception as e:  # noqa: BLE001 - SubscriptionRequiredException without Business support
         bundle.mark_unavailable("health_events", f"{type(e).__name__}: {e}")
+
+
+# Read-only tools exposed through AgentCore Gateway (and used directly in local runs).
+READ_TOOLS = {
+    "get_cost_by_service": tool_cost_by_service,
+    "get_sp_ri_coverage": tool_sp_ri_coverage,
+    "list_compute": tool_list_compute,
+    "get_iam_hygiene": tool_iam_hygiene,
+    "get_security_findings": tool_security_findings,
+    "get_health_events": tool_health_events,
+}
+
+
+def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_session: boto3.Session | None = None,
+                   linked_account: str | None = None) -> RawBundle:
+    """Collect all datasets directly (no Gateway).
+
+    ``billing_session``/``linked_account``: when the customer is a linked account under the
+    MSP payer, Cost Explorer is called from the payer and filtered by LINKED_ACCOUNT.
+    """
+    bundle = RawBundle(tenant_id, period)
+    for fn in READ_TOOLS.values():
+        fn(bundle, session, billing_session, linked_account)
     return bundle
 
 

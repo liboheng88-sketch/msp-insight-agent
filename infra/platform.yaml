@@ -46,6 +46,13 @@ Resources:
             Action: "s3:*"
             Resource: [!GetAtt DataBucket.Arn, !Sub "${DataBucket.Arn}/*"]
             Condition: {Bool: {aws:SecureTransport: "false"}}
+          - Sid: CloudFrontReadsConsoleOnly
+            Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub "${DataBucket.Arn}/web/*"
+            Condition:
+              ArnLike: {AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*"}
 
   RuntimeRole:
     Type: AWS::IAM::Role
@@ -111,6 +118,10 @@ Resources:
                 Action: [xray:PutTraceSegments, xray:PutTelemetryRecords, xray:GetSamplingRules,
                          xray:GetSamplingTargets, cloudwatch:PutMetricData]
                 Resource: "*"
+              - Sid: InvokeGateway
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeGateway
+                Resource: !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/msp-insight-*"
               - Sid: WorkloadIdentity
                 Effect: Allow
                 Action: [bedrock-agentcore:GetWorkloadAccessToken, bedrock-agentcore:GetWorkloadAccessTokenForJWT,
