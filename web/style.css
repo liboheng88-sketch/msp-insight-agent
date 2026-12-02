@@ -33,7 +33,10 @@ table.grid { width: 100%; border-collapse: collapse; background: var(--card); bo
 .badge.running { background: #ddf4ff; color: #0969da; }
 .badge.awaiting_approval { background: #fff8c5; color: var(--warn); }
 .badge.approved { background: #dafbe1; color: var(--ok); }
-.badge.review_failed, .badge.failed { background: #ffebe9; color: var(--bad); }
+.badge.review_failed, .badge.failed, .badge.open { background: #ffebe9; color: var(--bad); }
+.badge.done { background: #dafbe1; color: var(--ok); }
+.badge.partially_done, .badge.manual { background: #fff8c5; color: var(--warn); }
+.hint.ok { color: var(--ok); }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
 .side { position: sticky; top: 16px; }
 .report h1 { font-size: 22px; } .report h2 { font-size: 18px; margin-top: 28px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }

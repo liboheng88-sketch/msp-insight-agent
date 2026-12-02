@@ -20,7 +20,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import boto3
 from botocore.config import Config
@@ -116,9 +116,35 @@ def _work(event) -> dict:
 
 # ---------------------------------------------------------------- handler
 
+def previous_month(now: datetime | None = None) -> str:
+    """Report month for a run on the 1st: the previous calendar month in UTC+8 (China Standard Time)."""
+    now = now or datetime.now(timezone(timedelta(hours=8)))
+    first = now.replace(day=1)
+    prev_last = first - timedelta(days=1)
+    return f"{prev_last.year}-{prev_last.month:02d}"
+
+
+def _schedule(context) -> dict:
+    """EventBridge Scheduler entry point: start one report per tenant for the previous month."""
+    period = previous_month()
+    started = []
+    for t in list_tenants():
+        st = _get(f"jobs/{t['tenant_id']}/{period}/status.json") or {}
+        if st.get("state") == "running":
+            continue
+        boto3.client("lambda", region_name=REGION).invoke(
+            FunctionName=context.invoked_function_arn, InvocationType="Event",
+            Payload=json.dumps({"__worker__": True, "tenant_id": t["tenant_id"], "period": period,
+                                "user": "scheduler"}).encode())
+        started.append(t["tenant_id"])
+    return {"period": period, "started": started}
+
+
 def handler(event, context):
     if event.get("__worker__"):
         return _work(event)
+    if event.get("__schedule__"):
+        return _schedule(context)
 
     method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
     path = event.get("rawPath", "")

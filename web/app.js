@@ -26,7 +26,9 @@ function lastMonth() {
 }
 
 const STATE_LABEL = { none: "Not generated", running: "Running", awaiting_approval: "Awaiting approval",
-  approved: "Approved", review_failed: "Review failed", failed: "Failed" };
+  approved: "Approved", review_failed: "Review failed", failed: "Failed",
+  done: "Done (verified)", partially_done: "Partially done", open: "Still open", manual: "Needs confirmation",
+  unknown: "Unknown" };
 
 function badge(s) { return el("span", { class: `badge ${s}` }, STATE_LABEL[s] || s); }
 
@@ -137,6 +139,7 @@ function renderHistory(job) {
 function renderTracking(job) {
   const prev = job?.tracked_previous || [];
   const items = prev.map((p) => el("li", {}, badge(p.status), " ", p.title,
+    p.resolved_resource_ids?.length ? el("div", { class: "hint ok" }, "Gone from inventory: " + p.resolved_resource_ids.join(", ")) : "",
     p.remaining_resource_ids?.length ? el("div", { class: "hint" }, "Still present: " + p.remaining_resource_ids.join(", ")) : ""));
   $("tracking").replaceChildren(...(items.length ? items : [el("li", { class: "hint" }, "No previous period on record.")]));
 }

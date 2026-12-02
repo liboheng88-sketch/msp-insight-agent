@@ -50,7 +50,10 @@ def evaluate_previous(previous: list[dict], bundle: RawBundle) -> list[dict]:
             out.append({**p, "status": "manual", "status_reason": "not resource-based; TAM to confirm"})
             continue
         remaining = [r for r in res if r in inv]
-        out.append({**p, "status": "done" if not remaining else "open", "remaining_resource_ids": remaining})
+        resolved = [r for r in res if r not in inv]
+        status = "done" if not remaining else "partially_done" if resolved else "open"
+        out.append({**p, "status": status, "remaining_resource_ids": remaining, "resolved_resource_ids": resolved,
+                    "status_basis": "resource inventory at collection time"})
     return out
 
 

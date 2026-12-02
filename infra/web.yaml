@@ -111,6 +111,42 @@ Resources:
           MSP_USER_POOL_ID: !Ref UserPool
           MSP_USER_POOL_CLIENT_ID: !Ref UserPoolClient
 
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: msp-insight-scheduler-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {aws:SourceAccount: !Ref AWS::AccountId}
+      Policies:
+        - PolicyName: start-monthly-reports
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt ApiFunction.Arn
+
+  MonthlySchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: msp-insight-monthly-reports
+      Description: Start every tenant's report for the previous month on the 1st at 02:00 China Standard Time
+      ScheduleExpression: cron(0 2 1 * ? *)
+      ScheduleExpressionTimezone: Asia/Shanghai
+      FlexibleTimeWindow: {Mode: "OFF"}
+      State: ENABLED
+      Target:
+        Arn: !GetAtt ApiFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"__schedule__": true}'
+        RetryPolicy: {MaximumRetryAttempts: 2, MaximumEventAgeInSeconds: 3600}
+
   HttpApi:
     Type: AWS::ApiGatewayV2::Api
     Properties:

@@ -45,3 +45,10 @@ def test_judge_cannot_approve():
     ev = {"requestContext": {"http": {"method": "POST"}, "authorizer": {"jwt": {"claims": {"cognito:groups": "[judge]"}}}},
           "rawPath": "/api/jobs/demo-a/2026-11/approve", "body": "{}"}
     assert web_api.handler(ev, None)["statusCode"] == 403
+
+
+def test_scheduler_period_is_previous_month_in_utc8():
+    from datetime import datetime, timedelta, timezone
+    cst = timezone(timedelta(hours=8))
+    assert web_api.previous_month(datetime(2027, 1, 1, 2, 0, tzinfo=cst)) == "2026-12"
+    assert web_api.previous_month(datetime(2026, 12, 1, 2, 0, tzinfo=cst)) == "2026-11"

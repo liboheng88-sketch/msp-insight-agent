@@ -102,6 +102,10 @@ def test_tracking_status_from_inventory():
     b = make_bundle(volumes=[])  # volume was deleted
     st = {p["title"]: p["status"] for p in evaluate_previous(prev, b)}
     assert st == {"Delete idle volume": "done", "Release EIP": "open", "Enable MFA": "manual"}
+    two = [{"title": "Delete idle volumes", "resource_ids": ["vol-0aaa1111", "vol-0bbb2222"]}]
+    b2 = make_bundle(volumes=[{"VolumeId": "vol-0bbb2222", "State": "available", "Size": 1}])
+    r = evaluate_previous(two, b2)[0]
+    assert r["status"] == "partially_done" and r["resolved_resource_ids"] == ["vol-0aaa1111"]
 
 
 def test_pipeline_retries_writer_until_review_passes(tmp_path):
