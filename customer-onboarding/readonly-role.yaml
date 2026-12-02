@@ -1,0 +1,91 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  MSP Insight Agent - read-only role for monthly service reports.
+  Deploy once in each customer account. Grants read access only; no write, delete or data-plane access.
+
+Parameters:
+  MspAccountId:
+    Type: String
+    AllowedPattern: "^[0-9]{12}$"
+    Description: AWS account id of the MSP that runs MSP Insight Agent.
+  ExternalId:
+    Type: String
+    MinLength: 16
+    NoEcho: true
+    Description: Unique secret agreed with the MSP (confused-deputy protection).
+  IncludeCostExplorer:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Set "false" when billing data is read from the MSP payer account instead.
+
+Conditions:
+  WithCost: !Equals [!Ref IncludeCostExplorer, "true"]
+
+Resources:
+  ReportRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: MspInsightAgentReadOnly
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${MspAccountId}:root"
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ExternalId
+      Policies:
+        - PolicyName: MspInsightReadOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Inventory
+                Effect: Allow
+                Action:
+                  - ec2:DescribeInstances
+                  - ec2:DescribeVolumes
+                  - ec2:DescribeAddresses
+                  - ec2:DescribeNatGateways
+                  - ec2:DescribeRegions
+                  - rds:DescribeDBInstances
+                  - rds:DescribeDBClusters
+                Resource: "*"
+              - Sid: Security
+                Effect: Allow
+                Action:
+                  - iam:GenerateCredentialReport
+                  - iam:GetCredentialReport
+                  - guardduty:ListDetectors
+                  - guardduty:ListFindings
+                  - guardduty:GetFindings
+                  - securityhub:GetFindings
+                  - config:DescribeComplianceByConfigRule
+                  - health:DescribeEvents
+                  - compute-optimizer:GetEC2InstanceRecommendations
+                Resource: "*"
+        - !If
+          - WithCost
+          - PolicyName: MspInsightCost
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Sid: CostExplorerRead
+                  Effect: Allow
+                  Action:
+                    - ce:GetCostAndUsage
+                    - ce:GetSavingsPlansCoverage
+                    - ce:GetSavingsPlansUtilization
+                    - ce:GetReservationCoverage
+                    - ce:GetReservationUtilization
+                    - ce:GetAnomalies
+                  Resource: "*"
+          - !Ref AWS::NoValue
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt ReportRole.Arn
+    Description: Give this ARN to the MSP. Do not share the ExternalId over the same channel.

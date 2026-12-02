@@ -1,0 +1,9 @@
+// DRAFT - verify the claim path before use (see README).
+// Deny any tool call whose tenant_id argument differs from the caller's tenant claim.
+forbid(principal,
+  action,
+  resource == AgentCore::Gateway::"<gateway-arn>")
+when {
+  context.input has tenant_id &&
+  !(principal has tenant && principal.tenant == context.input.tenant_id)
+};

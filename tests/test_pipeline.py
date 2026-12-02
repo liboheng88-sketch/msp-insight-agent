@@ -1,0 +1,129 @@
+"""Offline tests: deterministic analysis, reviewer rules, tracking, and the
+pipeline loop with stubbed agents (no AWS or model calls)."""
+
+import base64
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from msp_insight.analysis import analyze
+from msp_insight.collectors import RawBundle, period_bounds
+from msp_insight.evidence import EvidenceStore
+from msp_insight.pipeline import run_report
+from msp_insight.review import Recommendation, review
+from msp_insight.tracking import LocalTracker, evaluate_previous
+
+NOW = datetime(2026, 12, 2, tzinfo=timezone.utc)
+
+
+def ce_month(start, end, groups):
+    return {"TimePeriod": {"Start": start, "End": end},
+            "Groups": [{"Keys": [k], "Metrics": {"UnblendedCost": {"Amount": v, "Unit": "USD"}}} for k, v in groups]}
+
+
+def make_bundle(period="2026-11", volumes=None):
+    b = RawBundle("demo-a", period)
+    b.put("ce_cost_by_service", {"ResultsByTime": [
+        ce_month("2026-10-01", "2026-11-01", [("Amazon EC2", "100.00"), ("Amazon S3", "20.00")]),
+        ce_month("2026-11-01", "2026-12-01", [("Amazon EC2", "110.00"), ("Amazon S3", "22.005"), ("AWS Lambda", "1")]),
+    ]}, "fixture:ce")
+    b.put("ce_sp_coverage", {"SavingsPlansCoverages": [{"Coverage": {"CoveragePercentage": "61.234"}}]}, "fixture:spc")
+    b.mark_unavailable("ce_sp_utilization", "no Savings Plans")
+    b.put("ec2_volumes", volumes if volumes is not None else [
+        {"VolumeId": "vol-0aaa1111", "State": "available", "Size": 100},
+        {"VolumeId": "vol-0bbb2222", "State": "in-use", "Size": 50},
+    ], "fixture:vol")
+    b.put("ec2_addresses", [{"AllocationId": "eipalloc-0ccc3333", "PublicIp": "203.0.113.10"}], "fixture:eip")
+    b.put("ec2_instances", [{"Instances": [{"InstanceId": "i-0ddd4444", "State": {"Name": "stopped"}}]}], "fixture:ec2")
+    csv_text = (
+        "user,password_enabled,mfa_active,access_key_1_active,access_key_1_last_rotated,"
+        "access_key_2_active,access_key_2_last_rotated\n"
+        "<root_account>,not_supported,true,false,N/A,false,N/A\n"
+        "alice,true,false,true,2026-01-01T00:00:00+00:00,false,N/A\n"
+        "bob,false,false,true,2026-11-20T00:00:00+00:00,false,N/A\n"
+    )
+    b.put("iam_credential_report", base64.b64encode(csv_text.encode()).decode(), "fixture:iam")
+    b.put("guardduty_findings", [{"Id": "f1", "Severity": 8.0}, {"Id": "f2", "Severity": 2.0}], "fixture:gd")
+    b.mark_unavailable("health_events", "SubscriptionRequiredException")
+    return b
+
+
+def test_period_bounds():
+    assert period_bounds("2026-01") == ("2025-12-01", "2026-01-01", "2026-02-01")
+    assert period_bounds("2026-12") == ("2026-11-01", "2026-12-01", "2027-01-01")
+
+
+def test_cost_and_rounding():
+    b = make_bundle()
+    store = EvidenceStore("demo-a", "2026-11")
+    a = analyze(b, store, now=NOW)
+    assert Decimal(a.metrics["cost_total"].value) == Decimal("133.005")
+    assert a.metrics["cost_total"].display() == "$133.01"
+    assert a.metrics["cost_total_prev"].display() == "$120.00"
+    assert a.metrics["cost_mom_pct"].display() == "10.8%"
+    assert a.metrics["top1_service"].value == "Amazon EC2"
+    assert a.metrics["sp_coverage_pct"].display() == "61.2%"
+    assert "ce_sp_utilization" in a.unavailable and "health_events" in a.unavailable
+
+
+def test_idle_and_security_findings():
+    a = analyze(make_bundle(), EvidenceStore("demo-a", "2026-11"), now=NOW)
+    ids = {f.finding_id: f for f in a.findings}
+    assert ids["cost-idle-ebs"].resource_ids == ["vol-0aaa1111"]
+    assert ids["cost-idle-eip"].resource_ids == ["eipalloc-0ccc3333"]
+    assert ids["sec-no-mfa"].resource_ids == ["alice"]
+    assert ids["sec-old-keys"].resource_ids == ["alice:key1"]      # bob's key is 12 days old
+    assert ids["sec-gd-high"].resource_ids == ["f1"]
+    assert "sec-root-mfa" not in ids
+
+
+def test_reviewer_rejects_typed_numbers_and_internal_terms():
+    b = make_bundle()
+    store = EvidenceStore("demo-a", "2026-11")
+    a = analyze(b, store, now=NOW)
+    ev = a.metrics["cost_total"].evidence_id
+    ok = f"## 1 本月概览\n本月费用为 [[ev:{ev}]]，周期 2026-11，卷 vol-0aaa1111。"
+    assert review(ok, [], store, {}).passed
+    bad = "本月费用约为 133 美元，本次审查发现问题。[[ev:ev-unknown-0001]]"
+    rules = {i["rule"] for i in review(bad, [], store, {"x": "y"}).issues}
+    assert rules == {"R1", "R2", "R5", "R6"}
+
+
+def test_reviewer_requires_actionable_recommendations():
+    store = EvidenceStore("demo-a", "2026-11")
+    r = Recommendation("Delete idle volume", [], "", "2026-12-31", "P2", ["ev-missing"])
+    rules = [i["rule"] for i in review("ok", [r], store, {}).issues]
+    assert rules.count("R8") == 2
+
+
+def test_tracking_status_from_inventory():
+    prev = [{"title": "Delete idle volume", "resource_ids": ["vol-0aaa1111"]},
+            {"title": "Release EIP", "resource_ids": ["eipalloc-0ccc3333"]},
+            {"title": "Enable MFA", "resource_ids": ["alice"]}]
+    b = make_bundle(volumes=[])  # volume was deleted
+    st = {p["title"]: p["status"] for p in evaluate_previous(prev, b)}
+    assert st == {"Delete idle volume": "done", "Release EIP": "open", "Enable MFA": "manual"}
+
+
+def test_pipeline_retries_writer_until_review_passes(tmp_path):
+    calls = {"writer": 0}
+
+    def advisor(analysis, store, tracked, end):
+        f = next(f for f in analysis.findings if f.finding_id == "cost-idle-ebs")
+        return [Recommendation("Delete unattached volume after confirmation", f.resource_ids, "customer",
+                               "2026-12-15", "P2", f.evidence_ids)]
+
+    def writer(analysis, store, recs, tracked, label, period, feedback):
+        calls["writer"] += 1
+        if feedback is None:
+            return "本月费用约 133 美元。"  # first draft types a number -> R1
+        return f"## 本月概览\n本月费用为 [[ev:{analysis.metrics['cost_total'].evidence_id}]]。"
+
+    tracker = LocalTracker(tmp_path)
+    job = run_report(make_bundle(), tracker, "Demo A", tmp_path, advisor=advisor, writer=writer)
+    assert job.status == "awaiting_approval" and job.rounds == 2 and calls["writer"] == 2
+    assert "$133.01" in job.report_markdown and "数据可用性说明" in job.report_markdown
+    assert (tmp_path / "evidence" / "demo-a" / "2026-11" / "evidence.json").exists()
+    # next month sees last month's recommendation and marks it done once the volume is gone
+    nxt = make_bundle(period="2026-12", volumes=[])
+    prev = tracker.load("demo-a", "2026-12")
+    assert evaluate_previous(prev, nxt)[0]["status"] == "done"

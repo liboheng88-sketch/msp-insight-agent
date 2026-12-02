@@ -1,0 +1,13 @@
+// Default deny is implicit in ENFORCE mode. Only these read-only tools are callable.
+// Replace <gateway-arn> after the first deploy. Target name: CollectorTarget.
+permit(principal,
+  action in [
+    AgentCore::Action::"CollectorTarget___get_cost_by_service",
+    AgentCore::Action::"CollectorTarget___get_sp_ri_coverage",
+    AgentCore::Action::"CollectorTarget___list_compute",
+    AgentCore::Action::"CollectorTarget___get_iam_hygiene",
+    AgentCore::Action::"CollectorTarget___get_security_findings",
+    AgentCore::Action::"CollectorTarget___get_health_events",
+    AgentCore::Action::"CollectorTarget___load_offline_bundle"
+  ],
+  resource == AgentCore::Gateway::"<gateway-arn>");

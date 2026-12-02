@@ -1,0 +1,25 @@
+[project]
+name = "msp-insight-agent"
+version = "0.1.0"
+description = "Evidence-backed AWS customer reports for MSPs, built on Amazon Bedrock AgentCore and Strands Agents."
+requires-python = ">=3.10"
+dependencies = [
+    "strands-agents>=1.68",
+    "bedrock-agentcore>=1.30",
+    "boto3>=1.44",
+    "pydantic>=2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,9 @@
+// DRAFT - verify the claim path before use (see README).
+// Judges may only touch demo tenants.
+forbid(principal,
+  action,
+  resource == AgentCore::Gateway::"<gateway-arn>")
+when {
+  principal has role && principal.role == "judge" &&
+  context.input has tenant_id && !(context.input.tenant_id like "demo-*")
+};

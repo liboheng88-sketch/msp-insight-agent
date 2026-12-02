@@ -1,0 +1,102 @@
+"""Strands agents (model-backed steps): Advisor and Writer.
+
+Both agents receive numbers only as evidence ids plus their display values,
+and must cite them as ``[[ev:<id>]]``. They never compute or type figures.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Literal
+
+from pydantic import BaseModel, Field
+from strands import Agent
+from strands.models import BedrockModel
+
+from .analysis import AnalysisResult
+from .evidence import EvidenceStore
+from .review import Recommendation
+
+MODEL_ID = os.environ.get("MSP_MODEL_ID", "")  # set per region after availability check; no default on purpose
+REGION = os.environ.get("AWS_REGION", "us-east-1")
+
+
+def _model() -> BedrockModel:
+    if not MODEL_ID:
+        raise RuntimeError("MSP_MODEL_ID is not set (choose a model available in the target region)")
+    kw = {}
+    if os.environ.get("MSP_GUARDRAIL_ID"):
+        kw.update(guardrail_id=os.environ["MSP_GUARDRAIL_ID"],
+                  guardrail_version=os.environ.get("MSP_GUARDRAIL_VERSION", "DRAFT"))
+    return BedrockModel(model_id=MODEL_ID, region_name=REGION, temperature=0.2, **kw)
+
+
+def facts_block(analysis: AnalysisResult, store: EvidenceStore) -> str:
+    rows = [{"evidence_id": ev.evidence_id, "metric": k, "display": ev.display(), "derivation": ev.derivation}
+            for k, ev in analysis.metrics.items()]
+    findings = [f.__dict__ for f in analysis.findings]
+    return json.dumps({"metrics": rows, "findings": findings, "unavailable": analysis.unavailable},
+                      ensure_ascii=False, indent=1)
+
+
+# ---------------------------------------------------------------- Advisor
+
+class RecModel(BaseModel):
+    title: str
+    resource_ids: list[str] = Field(min_length=1)
+    owner: Literal["customer", "msp", "joint"]
+    due: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    priority: Literal["P1", "P2", "P3"]
+    evidence_ids: list[str] = Field(min_length=1)
+    rationale: str
+
+
+class AdvisorOutput(BaseModel):
+    recommendations: list[RecModel]
+
+
+ADVISOR_PROMPT = """You are the Advisor in an AWS MSP reporting pipeline.
+Input: deterministic metrics and findings (each with evidence_id) and last period's
+recommendations with a data-derived status.
+Produce prioritized, actionable recommendations:
+- Only use resource ids and evidence ids that appear in the input. Never invent ids or numbers.
+- P1 = security high severity or largest cost impact; P2 = medium; P3 = hygiene.
+- Carry forward still-open recommendations from last period instead of duplicating them.
+- Never recommend destructive actions as automatic; phrase them as actions for the owner to confirm.
+- rationale must not contain digits; refer to figures as [[ev:<id>]].
+"""
+
+
+def run_advisor(analysis: AnalysisResult, store: EvidenceStore, previous: list[dict], period_end: str) -> list[Recommendation]:
+    agent = Agent(model=_model(), system_prompt=ADVISOR_PROMPT, callback_handler=None)
+    prompt = (f"Report period ends {period_end}. Due dates must be after it.\n"
+              f"FACTS:\n{facts_block(analysis, store)}\n"
+              f"PREVIOUS_RECOMMENDATIONS:\n{json.dumps(previous, ensure_ascii=False)}")
+    out: AdvisorOutput = agent(prompt, structured_output_model=AdvisorOutput).structured_output
+    return [Recommendation(**r.model_dump()) for r in out.recommendations]
+
+
+# ---------------------------------------------------------------- Writer
+
+WRITER_PROMPT = """You are the Writer for a customer-facing monthly AWS service report (Chinese).
+Structure (总-分-总): 本月概览 / 成本分析 / 资源与闲置 / 安全评估 / 上期建议跟踪 / 本期优化建议 / 下月计划.
+Hard rules:
+- Every figure MUST be written as an evidence token [[ev:<evidence_id>]] taken from FACTS. Do not type any digit
+  yourself except dates (YYYY-MM or YYYY-MM-DD) and AWS resource ids.
+- If a data source is listed under unavailable, say it was not available; never estimate it.
+- Do not use internal terms: 审查, 敞口, 工作量, TAM团队, 汇报对象. Say 评估, 风险, 服务内容, 专属技术服务团队.
+- Output Markdown only. Do not add a data-availability section; the system appends it.
+"""
+
+
+def run_writer(analysis: AnalysisResult, store: EvidenceStore, recs: list[Recommendation],
+               tracked: list[dict], customer_label: str, period: str, feedback: list[dict] | None = None) -> str:
+    agent = Agent(model=_model(), system_prompt=WRITER_PROMPT, callback_handler=None)
+    prompt = (f"Customer: {customer_label}\nPeriod: {period}\n"
+              f"FACTS:\n{facts_block(analysis, store)}\n"
+              f"RECOMMENDATIONS:\n{json.dumps([r.__dict__ for r in recs], ensure_ascii=False)}\n"
+              f"PREVIOUS_STATUS:\n{json.dumps(tracked, ensure_ascii=False)}\n")
+    if feedback:
+        prompt += f"REVIEWER_FEEDBACK (fix all of these):\n{json.dumps(feedback, ensure_ascii=False)}\n"
+    return str(agent(prompt)).strip()
