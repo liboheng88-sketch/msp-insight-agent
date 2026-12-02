@@ -33,6 +33,7 @@ class JobResult:
     tracked_previous: list[dict]
     analysis: AnalysisResult
     timings_ms: dict[str, int] = field(default_factory=dict)
+    review_history: list[dict] = field(default_factory=list)  # one entry per round: {round, passed, issues}
 
 
 def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_root: Path | None = None,
@@ -52,6 +53,7 @@ def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_roo
     t0 = time.monotonic(); recs = advisor(analysis, store, tracked, next_start); lap("advisor", t0)
 
     feedback: list[dict] | None = None
+    history: list[dict] = []
     result = ReviewResult(passed=False)
     draft = ""
     rounds = 0
@@ -62,6 +64,7 @@ def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_roo
             draft += "\n\n" + availability_section(analysis.unavailable)
         lap(f"writer_r{rounds}", t0)
         result = review(draft, recs, store, analysis.unavailable)
+        history.append({"round": rounds, "passed": result.passed, "issues": list(result.issues)})
         if result.passed:
             break
         if any(i["route_to"] == "advisor" for i in result.issues):
@@ -76,4 +79,5 @@ def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_roo
         status="awaiting_approval" if result.passed else "review_failed",
         rounds=rounds, report_markdown=render(draft, store, analysis.unavailable),
         review=result, recommendations=recs, tracked_previous=tracked, analysis=analysis, timings_ms=t,
+        review_history=history,
     )

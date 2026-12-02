@@ -121,6 +121,8 @@ def test_pipeline_retries_writer_until_review_passes(tmp_path):
     tracker = LocalTracker(tmp_path)
     job = run_report(make_bundle(), tracker, "Demo A", tmp_path, advisor=advisor, writer=writer)
     assert job.status == "awaiting_approval" and job.rounds == 2 and calls["writer"] == 2
+    assert [h["passed"] for h in job.review_history] == [False, True]
+    assert job.review_history[0]["issues"][0]["rule"] == "R1"
     assert "$133.01" in job.report_markdown and "数据可用性说明" in job.report_markdown
     assert (tmp_path / "evidence" / "demo-a" / "2026-11" / "evidence.json").exists()
     # next month sees last month's recommendation and marks it done once the volume is gone

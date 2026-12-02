@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -130,10 +131,14 @@ def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_
 
     iam = session.client("iam")
     try:
-        iam.generate_credential_report()
+        # the report is generated asynchronously: poll until COMPLETE (max ~60 s), never use a stale state
+        for _ in range(12):
+            if iam.generate_credential_report()["State"] == "COMPLETE":
+                break
+            time.sleep(5)
         rep = iam.get_credential_report()
         bundle.put("iam_credential_report", base64.b64encode(rep["Content"]).decode(), "api:iam:get_credential_report")
-    except Exception as e:  # noqa: BLE001 - report may still be generating; retry is the caller's job
+    except Exception as e:  # noqa: BLE001 - still declared unavailable rather than guessed
         bundle.mark_unavailable("iam_credential_report", f"{type(e).__name__}: {e}")
 
     gd = session.client("guardduty")

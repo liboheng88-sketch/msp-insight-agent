@@ -18,18 +18,20 @@ from .analysis import AnalysisResult
 from .evidence import EvidenceStore
 from .review import Recommendation
 
-MODEL_ID = os.environ.get("MSP_MODEL_ID", "")  # set per region after availability check; no default on purpose
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 
 
-def _model() -> BedrockModel:
-    if not MODEL_ID:
-        raise RuntimeError("MSP_MODEL_ID is not set (choose a model available in the target region)")
+def _model(role: str) -> BedrockModel:
+    """role: 'advisor' | 'writer'. Model ids come from env (no default on purpose):
+    MSP_ADVISOR_MODEL_ID / MSP_WRITER_MODEL_ID, falling back to MSP_MODEL_ID."""
+    model_id = os.environ.get(f"MSP_{role.upper()}_MODEL_ID") or os.environ.get("MSP_MODEL_ID", "")
+    if not model_id:
+        raise RuntimeError(f"no model configured for {role} (set MSP_{role.upper()}_MODEL_ID)")
     kw = {}
     if os.environ.get("MSP_GUARDRAIL_ID"):
         kw.update(guardrail_id=os.environ["MSP_GUARDRAIL_ID"],
                   guardrail_version=os.environ.get("MSP_GUARDRAIL_VERSION", "DRAFT"))
-    return BedrockModel(model_id=MODEL_ID, region_name=REGION, temperature=0.2, **kw)
+    return BedrockModel(model_id=model_id, region_name=REGION, temperature=0.2, max_tokens=8000, **kw)
 
 
 def facts_block(analysis: AnalysisResult, store: EvidenceStore) -> str:
@@ -69,7 +71,7 @@ Produce prioritized, actionable recommendations:
 
 
 def run_advisor(analysis: AnalysisResult, store: EvidenceStore, previous: list[dict], period_end: str) -> list[Recommendation]:
-    agent = Agent(model=_model(), system_prompt=ADVISOR_PROMPT, callback_handler=None)
+    agent = Agent(model=_model("advisor"), system_prompt=ADVISOR_PROMPT, callback_handler=None)
     prompt = (f"Report period ends {period_end}. Due dates must be after it.\n"
               f"FACTS:\n{facts_block(analysis, store)}\n"
               f"PREVIOUS_RECOMMENDATIONS:\n{json.dumps(previous, ensure_ascii=False)}")
@@ -92,7 +94,7 @@ Hard rules:
 
 def run_writer(analysis: AnalysisResult, store: EvidenceStore, recs: list[Recommendation],
                tracked: list[dict], customer_label: str, period: str, feedback: list[dict] | None = None) -> str:
-    agent = Agent(model=_model(), system_prompt=WRITER_PROMPT, callback_handler=None)
+    agent = Agent(model=_model("writer"), system_prompt=WRITER_PROMPT, callback_handler=None)
     prompt = (f"Customer: {customer_label}\nPeriod: {period}\n"
               f"FACTS:\n{facts_block(analysis, store)}\n"
               f"RECOMMENDATIONS:\n{json.dumps([r.__dict__ for r in recs], ensure_ascii=False)}\n"
