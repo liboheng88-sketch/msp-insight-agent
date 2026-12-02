@@ -22,7 +22,7 @@ ALLOWED_DIGIT_PATTERNS = [
     re.compile(r"\bkey[12]\b"),
 ]
 INTERNAL_TERMS = ["审查", "敞口", "工作量", "TAM团队", "TAM 团队", "汇报对象"]
-UNAVAILABLE_HEADING = "## 数据可用性说明"
+UNAVAILABLE_HEADING = "## 数据来源与可用性"  # system-generated appendix; exempt from R1
 
 
 @dataclass
@@ -75,6 +75,10 @@ def review(draft: str, recommendations: list[Recommendation], store: EvidenceSto
     if unavailable and UNAVAILABLE_HEADING not in draft:
         res.add("R5", "data sources unavailable but no data-availability section", "writer")
 
+    # R9: no unsupported causal, anomaly, speculative, savings or pricing-model claims
+    for detail in claim_issues(draft, store):
+        res.add("R9", detail, "writer")
+
     # R6: customer-facing wording
     for term in INTERNAL_TERMS:
         if term in draft:
@@ -103,7 +107,62 @@ def render(draft: str, store: EvidenceStore, unavailable: dict[str, str]) -> str
     return text
 
 
-def availability_section(unavailable: dict[str, str]) -> str:
-    lines = [UNAVAILABLE_HEADING, "", "以下数据本期未能获取，报告未作推测："]
-    lines += [f"- `{k}`：{v}" for k, v in sorted(unavailable.items())]
+# Phrases that assert a cause, an anomaly or a saving. Allowed only when the same paragraph
+# cites the evidence class that supports them (rule R9).
+def _has(prefix: str):
+    return lambda metrics: any(m.startswith(prefix) for m in metrics)
+
+
+CLAIM_RULES = (
+    (re.compile(r"驱动|导致|主要由|源于|归因"), _has("mover"), "causal claim needs a month-over-month mover token"),
+    (re.compile(r"异常"), _has("anomaly"), "anomaly claim needs anomaly-detection evidence"),
+    (re.compile(r"可能原因|可能是由于|或许|推测"), lambda m: False, "speculative cause"),
+    (re.compile(r"节省|省下|降低.{0,6}费用"),
+     lambda m: any(x.startswith(("sp_rec", "idle_")) for x in m), "savings claim needs evidence"),
+    (re.compile(r"按需价格|全额按需"), lambda m: {"sp_coverage_pct", "ri_coverage_pct"} <= m,
+     "pricing-model claim needs both SP and RI coverage"),
+)
+
+
+def claim_issues(draft: str, store: EvidenceStore) -> list[str]:
+    """R9: unsupported causal / anomaly / speculative / savings statements, checked per paragraph."""
+    narrative = draft.split(UNAVAILABLE_HEADING, 1)[0]
+    problems = []
+    for para in re.split(r"\n\s*\n", narrative):
+        metrics = {store.get(i).metric for i in TOKEN.findall(para) if store.get(i)}
+        for pattern, supported, why in CLAIM_RULES:
+            m = pattern.search(para)
+            if m and not supported(metrics):
+                problems.append(f"{why}: '{m.group(0)}' in: {para.strip()[:80]}")
+    return problems
+
+
+DATASET_LABELS = {
+    "ce_cost_by_service": "AWS Cost Explorer：按服务费用（本月与上月）",
+    "ce_sp_coverage": "AWS Cost Explorer：Savings Plans 覆盖率",
+    "ce_sp_utilization": "AWS Cost Explorer：Savings Plans 利用率",
+    "ce_ri_coverage": "AWS Cost Explorer：预留实例覆盖率",
+    "ce_sp_recommendation": "AWS Cost Explorer：Savings Plans 购买建议",
+    "ec2_instances": "Amazon EC2：实例清单",
+    "ec2_volumes": "Amazon EBS：卷清单",
+    "ec2_addresses": "Amazon EC2：弹性 IP 清单",
+    "iam_credential_report": "AWS IAM：凭证报告",
+    "guardduty_detectors": "Amazon GuardDuty：检测器",
+    "guardduty_findings": "Amazon GuardDuty：发现项",
+    "health_events": "AWS Health：事件",
+}
+
+
+def availability_section(unavailable: dict[str, str], sources: list[str] | None = None) -> str:
+    """System-generated appendix. Raw error text stays in the job record, not in the customer report."""
+    from .collectors import friendly_reason
+
+    lines = [UNAVAILABLE_HEADING, ""]
+    if sources:
+        lines.append("本报告数据来自以下 AWS 接口（只读）：")
+        lines += [f"- {DATASET_LABELS.get(s, s)}" for s in sources]
+        lines.append("")
+    if unavailable:
+        lines.append("以下数据本期未能获取，报告未作推测：")
+        lines += [f"- {DATASET_LABELS.get(k, k)}：{friendly_reason(v)}" for k, v in sorted(unavailable.items())]
     return "\n".join(lines)

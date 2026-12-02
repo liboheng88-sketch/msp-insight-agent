@@ -67,6 +67,9 @@ Produce prioritized, actionable recommendations:
 - Carry forward still-open recommendations from last period instead of duplicating them.
 - Never recommend destructive actions as automatic; phrase them as actions for the owner to confirm.
 - rationale must not contain digits; refer to figures as [[ev:<id>]].
+- Do not create recommendations about our own data collection (e.g. a report that was still generating).
+- Do not recommend buying a support plan or any product only because a data source was unavailable.
+- A savings figure may only come from sp_rec_* evidence; otherwise describe the action without an amount.
 """
 
 
@@ -88,7 +91,15 @@ Hard rules:
   yourself except dates (YYYY-MM or YYYY-MM-DD) and AWS resource ids.
 - If a data source is listed under unavailable, say it was not available; never estimate it.
 - Do not use internal terms: 审查, 敞口, 工作量, TAM团队, 汇报对象. Say 评估, 风险, 服务内容, 专属技术服务团队.
-- Output Markdown only. Do not add a data-availability section; the system appends it.
+- Evidence-bound statements (a reviewer rejects violations, paragraph by paragraph):
+  * Attribute a cost change to a service ONLY in a paragraph that cites a mover*_delta token for it.
+  * Never call spending 异常 (anomalous) and never list guessed causes (可能原因, 或许, 推测).
+  * Mention savings (节省 / 降低费用) only with an sp_rec_* token or an idle-resource token in the same paragraph.
+  * Do not say costs are on-demand (按需价格) unless both sp_coverage_pct and ri_coverage_pct are cited there.
+  * If GuardDuty is not enabled, say so; never describe zero findings as a good security posture.
+- Write counts as plain sentences ("共有 [[ev:x]] 台"); never leave a token dangling after a word.
+- Do not describe our internal processes or data-collection problems; the system appendix covers missing data.
+- Output Markdown only. Do not add a data-source, data-availability or footer section; the system appends it.
 """
 
 

@@ -60,8 +60,8 @@ def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_roo
     for rounds in range(1, MAX_ROUNDS + 1):
         t0 = time.monotonic()
         draft = writer(analysis, store, recs, tracked, customer_label, bundle.period, feedback)
-        if analysis.unavailable:
-            draft += "\n\n" + availability_section(analysis.unavailable)
+        sources = [d for d in bundle.data if d not in analysis.unavailable]
+        draft += "\n\n" + availability_section(analysis.unavailable, sources)
         lap(f"writer_r{rounds}", t0)
         result = review(draft, recs, store, analysis.unavailable)
         history.append({"round": rounds, "passed": result.passed, "issues": list(result.issues)})

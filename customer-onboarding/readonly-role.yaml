@@ -81,6 +81,7 @@ Resources:
                     - ce:GetSavingsPlansUtilization
                     - ce:GetReservationCoverage
                     - ce:GetReservationUtilization
+                    - ce:GetSavingsPlansPurchaseRecommendation
                     - ce:GetAnomalies
                   Resource: "*"
           - !Ref AWS::NoValue

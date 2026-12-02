@@ -25,13 +25,34 @@ DATASETS = (
     "ce_cost_by_service",       # Cost Explorer, current + previous month, grouped by SERVICE
     "ce_sp_coverage",           # Savings Plans coverage, current month
     "ce_sp_utilization",        # Savings Plans utilization, current month
+    "ce_ri_coverage",           # Reserved Instance coverage (hours), current month
+    "ce_sp_recommendation",     # AWS-computed Compute SP purchase recommendation (1y, no upfront, 30-day lookback)
     "ec2_instances",
     "ec2_volumes",
     "ec2_addresses",
     "iam_credential_report",
+    "guardduty_detectors",      # detector ids; empty list means GuardDuty is not enabled in the region
     "guardduty_findings",
     "health_events",
 )
+
+# Customer-facing explanation per failure type. Raw errors stay in the job record, not in the report.
+FRIENDLY_REASONS = (
+    ("SubscriptionRequiredException", "需要 AWS Business 或更高级别的支持计划"),
+    ("DataUnavailableException", "本期没有可用数据（例如未购买 Savings Plans）"),
+    ("ReportInProgress", "IAM 凭证报告仍在生成，本期未取到"),
+    ("CredentialReportNotReady", "IAM 凭证报告仍在生成，本期未取到"),
+    ("GuardDuty is not enabled", "本区域未启用 GuardDuty"),
+    ("no recommendation", "AWS 本期未给出购买建议"),
+    ("AccessDenied", "只读角色缺少该项权限"),
+)
+
+
+def friendly_reason(raw: str) -> str:
+    for needle, text in FRIENDLY_REASONS:
+        if needle in raw:
+            return text
+    return "数据源调用失败"
 
 
 @dataclass
@@ -98,8 +119,8 @@ def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_
     ce = (billing_session or session).client("ce", region_name="us-east-1")
     ce_filter = {"Dimensions": {"Key": "LINKED_ACCOUNT", "Values": [linked_account]}} if linked_account else None
 
-    def ce_call(name: str, fn, **kw):
-        if ce_filter:
+    def ce_call(name: str, fn, filterable: bool = True, **kw):
+        if ce_filter and filterable:
             kw["Filter"] = ce_filter
         try:
             bundle.put(name, fn(**kw), f"api:ce:{name}")
@@ -113,6 +134,12 @@ def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_
             TimePeriod={"Start": start, "End": end}, Granularity="MONTHLY")
     ce_call("ce_sp_utilization", ce.get_savings_plans_utilization,
             TimePeriod={"Start": start, "End": end}, Granularity="MONTHLY")
+    ce_call("ce_ri_coverage", ce.get_reservation_coverage,
+            TimePeriod={"Start": start, "End": end}, Granularity="MONTHLY")
+    # recommendation is computed by AWS for the calling account scope; linked-account filtering is not applied
+    ce_call("ce_sp_recommendation", ce.get_savings_plans_purchase_recommendation, filterable=False,
+            SavingsPlansType="COMPUTE_SP", TermInYears="ONE_YEAR", PaymentOption="NO_UPFRONT",
+            LookbackPeriodInDays="THIRTY_DAYS")
 
     ec2 = session.client("ec2")
     for name, op, key in (
@@ -144,7 +171,9 @@ def collect_online(session: boto3.Session, tenant_id: str, period: str, billing_
     gd = session.client("guardduty")
     try:
         findings: list[Any] = []
-        for det in gd.list_detectors().get("DetectorIds", []):
+        detectors = gd.list_detectors().get("DetectorIds", [])
+        bundle.put("guardduty_detectors", detectors, f"api:guardduty:list_detectors:{session.region_name}")
+        for det in detectors:
             ids = _paginate(gd, "list_findings", "FindingIds", DetectorId=det,
                             FindingCriteria={"Criterion": {"service.archived": {"Eq": ["false"]}}})
             for i in range(0, len(ids), 50):

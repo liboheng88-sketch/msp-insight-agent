@@ -79,9 +79,47 @@ def analyze_cost(bundle: RawBundle, store: EvidenceStore, out: AnalysisResult, t
             prefix="ce", metric=f"top{i}_cost", value=amt, unit="USD", source=_src(bundle, name),
             derivation=f"UnblendedCost of {svc}", raw_ref=bundle.refs[name], raw=raw)
 
+    # month-over-month movers: the only basis on which the Writer may attribute a cost change to a service
+    if len(months) >= 2:
+        _, prev = months[-2]
+        deltas = {s: cur.get(s, Decimal("0")) - prev.get(s, Decimal("0")) for s in set(cur) | set(prev)}
+        name = "ce_cost_by_service"
+        for i, (svc, d) in enumerate(sorted(((s, d) for s, d in deltas.items() if d > 0),
+                                            key=lambda kv: kv[1], reverse=True)[:3], 1):
+            out.metrics[f"mover{i}_service"] = store.add(
+                prefix="ce", metric=f"mover{i}_service", value=svc, unit="text", source=_src(bundle, name),
+                derivation=f"rank {i} SERVICE by month-over-month cost increase", raw_ref=bundle.refs[name], raw=raw)
+            out.metrics[f"mover{i}_delta"] = store.add(
+                prefix="ce", metric=f"mover{i}_delta", value=d, unit="USD", source=_src(bundle, name),
+                derivation=f"UnblendedCost({svc}, current) - UnblendedCost({svc}, previous)",
+                raw_ref=bundle.refs[name], raw=raw)
+            out.metrics[f"mover{i}_prev"] = store.add(
+                prefix="ce", metric=f"mover{i}_prev", value=prev.get(svc, Decimal("0")), unit="USD",
+                source=_src(bundle, name), derivation=f"UnblendedCost({svc}, previous month)",
+                raw_ref=bundle.refs[name], raw=raw)
+
+    rec = bundle.data.get("ce_sp_recommendation")
+    if rec is None:
+        out.unavailable["ce_sp_recommendation"] = bundle.unavailable.get("ce_sp_recommendation", "missing")
+    else:
+        summ = (rec.get("SavingsPlansPurchaseRecommendation") or {}).get("SavingsPlansPurchaseRecommendationSummary")
+        if not summ or not summ.get("EstimatedMonthlySavingsAmount"):
+            out.unavailable["ce_sp_recommendation"] = "no recommendation returned"
+        else:
+            src = _src(bundle, "ce_sp_recommendation")
+            basis = "AWS Cost Explorer Compute Savings Plans recommendation, 1-year, no upfront, 30-day lookback"
+            for key, metric, unit in (("EstimatedMonthlySavingsAmount", "sp_rec_monthly_savings", "USD"),
+                                      ("HourlyCommitmentToPurchase", "sp_rec_hourly_commitment", "USD"),
+                                      ("EstimatedSavingsPercentage", "sp_rec_savings_pct", "percent")):
+                if summ.get(key) is not None:
+                    out.metrics[metric] = store.add(prefix="sp", metric=metric, value=Decimal(summ[key]), unit=unit,
+                                                    source=src, derivation=f"{basis}: {key}",
+                                                    raw_ref=bundle.refs["ce_sp_recommendation"], raw=rec)
+
     for name, path, metric in (
         ("ce_sp_coverage", ("SavingsPlansCoverages", 0, "Coverage", "CoveragePercentage"), "sp_coverage_pct"),
         ("ce_sp_utilization", ("Total", "Utilization", "UtilizationPercentage"), "sp_utilization_pct"),
+        ("ce_ri_coverage", ("Total", "CoverageHours", "CoverageHoursPercentage"), "ri_coverage_pct"),
     ):
         raw = bundle.data.get(name)
         if raw is None:
@@ -200,7 +238,17 @@ def analyze_security(bundle: RawBundle, store: EvidenceStore, out: AnalysisResul
                                         ["<root_account>"], [ev_r.evidence_id]))
 
     gd = bundle.data.get("guardduty_findings")
-    if gd is None:
+    detectors = bundle.data.get("guardduty_detectors")
+    if detectors is not None and len(detectors) == 0:
+        # zero findings would be misleading: nothing is being watched
+        ev = store.add(prefix="gd", metric="guardduty_detectors", value=0, unit="count",
+                       source=_src(bundle, "guardduty_detectors"), derivation="count(DetectorIds)",
+                       raw_ref=bundle.refs["guardduty_detectors"], raw=detectors)
+        out.metrics["guardduty_detectors"] = ev
+        out.findings.append(Finding("sec-gd-disabled", "security", "medium", "GuardDuty is not enabled",
+                                    ["guardduty"], [ev.evidence_id]))
+        out.unavailable["guardduty_findings"] = "GuardDuty is not enabled"
+    elif gd is None:
         out.unavailable["guardduty_findings"] = bundle.unavailable.get("guardduty_findings", "missing")
     else:
         buckets = {"high": [], "medium": [], "low": []}

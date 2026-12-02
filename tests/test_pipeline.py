@@ -123,9 +123,50 @@ def test_pipeline_retries_writer_until_review_passes(tmp_path):
     assert job.status == "awaiting_approval" and job.rounds == 2 and calls["writer"] == 2
     assert [h["passed"] for h in job.review_history] == [False, True]
     assert job.review_history[0]["issues"][0]["rule"] == "R1"
-    assert "$133.01" in job.report_markdown and "数据可用性说明" in job.report_markdown
+    assert "$133.01" in job.report_markdown and "数据来源与可用性" in job.report_markdown
+    assert "SubscriptionRequiredException" not in job.report_markdown  # raw errors stay out of the report
+    assert "需要 AWS Business 或更高级别的支持计划" in job.report_markdown
     assert (tmp_path / "evidence" / "demo-a" / "2026-11" / "evidence.json").exists()
     # next month sees last month's recommendation and marks it done once the volume is gone
     nxt = make_bundle(period="2026-12", volumes=[])
     prev = tracker.load("demo-a", "2026-12")
     assert evaluate_previous(prev, nxt)[0]["status"] == "done"
+
+
+def test_movers_and_sp_recommendation():
+    b = make_bundle()
+    b.put("ce_sp_recommendation", {"SavingsPlansPurchaseRecommendation": {"SavingsPlansPurchaseRecommendationSummary": {
+        "EstimatedMonthlySavingsAmount": "42.5", "HourlyCommitmentToPurchase": "0.25",
+        "EstimatedSavingsPercentage": "18.04"}}}, "fixture:rec")
+    a = analyze(b, EvidenceStore("demo-a", "2026-11"), now=NOW)
+    assert a.metrics["mover1_service"].value == "Amazon EC2"       # +10.00 beats S3 +2.005 and Lambda +1
+    assert a.metrics["mover1_delta"].display() == "$10.00"
+    assert a.metrics["mover3_service"].value == "AWS Lambda"        # new service counts as an increase
+    assert a.metrics["sp_rec_monthly_savings"].display() == "$42.50"
+    assert a.metrics["sp_rec_savings_pct"].display() == "18.0%"
+
+
+def test_guardduty_disabled_is_not_reported_as_zero_findings():
+    b = make_bundle()
+    b.put("guardduty_detectors", [], "fixture:det")
+    b.put("guardduty_findings", [], "fixture:gd")
+    a = analyze(b, EvidenceStore("demo-a", "2026-11"), now=NOW)
+    assert "guardduty_high" not in a.metrics
+    assert a.unavailable["guardduty_findings"] == "GuardDuty is not enabled"
+    assert any(f.finding_id == "sec-gd-disabled" for f in a.findings)
+
+
+def test_r9_rejects_unsupported_claims():
+    b = make_bundle()
+    store = EvidenceStore("demo-a", "2026-11")
+    a = analyze(b, store, now=NOW)
+    total = a.metrics["cost_total"].evidence_id
+    mover = a.metrics["mover1_delta"].evidence_id
+    bad = (f"本月费用 [[ev:{total}]]，主要由 QuickSight 异常支出驱动，可能原因是席位扩增。\n\n"
+           f"所有费用均以全额按需价格计费，购买 Savings Plans 可节省费用。")
+    rules = [i["detail"].split(":")[0] for i in review(bad, [], store, {}).issues if i["rule"] == "R9"]
+    assert set(rules) == {"causal claim needs a month-over-month mover token",
+                          "anomaly claim needs anomaly-detection evidence", "speculative cause",
+                          "pricing-model claim needs both SP and RI coverage", "savings claim needs evidence"}
+    ok = f"本月费用 [[ev:{total}]]，增幅最大的服务较上月增加 [[ev:{mover}]]，主要由该服务驱动。"
+    assert review(ok, [], store, {}).passed
