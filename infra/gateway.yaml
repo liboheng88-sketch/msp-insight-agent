@@ -80,6 +80,14 @@ Resources:
               - Effect: Allow
                 Action: lambda:InvokeFunction
                 Resource: !GetAtt ToolsFunction.Arn
+              - Sid: EvaluatePolicy
+                Effect: Allow
+                Action: [bedrock-agentcore:GetPolicyEngine, bedrock-agentcore:AuthorizeAction,
+                         bedrock-agentcore:PartiallyAuthorizeActions]
+                # AuthorizeAction is evaluated against the gateway resource, GetPolicyEngine against the engine
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:policy-engine/msp_insight*"
+                  - !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/msp-insight-*"
 
 Outputs:
   ToolsFunctionArn:
