@@ -79,7 +79,10 @@ Resources:
               - Sid: TenantList
                 Effect: Allow
                 Action: ssm:GetParametersByPath
-                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/msp-insight/tenants"
+                # the path is authorized with its trailing slash, exactly as passed to the API
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/msp-insight/tenants"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/msp-insight/tenants/"
               - Sid: RunReports
                 Effect: Allow
                 Action: bedrock-agentcore:InvokeAgentRuntime
