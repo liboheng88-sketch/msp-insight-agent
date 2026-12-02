@@ -170,3 +170,56 @@ def test_r9_rejects_unsupported_claims():
                           "pricing-model claim needs both SP and RI coverage", "savings claim needs evidence"}
     ok = f"本月费用 [[ev:{total}]]，增幅最大的服务较上月增加 [[ev:{mover}]]，主要由该服务驱动。"
     assert review(ok, [], store, {}).passed
+
+
+def test_r1_allows_labels_ranks_and_evidence_text_with_digits():
+    b = make_bundle()
+    b.data["ce_cost_by_service"]["ResultsByTime"][1]["Groups"].append(
+        {"Keys": ["Claude Sonnet 4.6 (Amazon Bedrock Edition)"], "Metrics": {"UnblendedCost": {"Amount": "5"}}})
+    store = EvidenceStore("demo-a", "2026-11")
+    a = analyze(b, store, now=NOW)
+    top1 = a.metrics["top1_cost"].evidence_id
+    days = a.metrics["iam_key_max_age_days"].evidence_id
+    draft = (
+        "#### 建议 1：启用 MFA\n\n"
+        "| 排名 | 服务 | 费用 |\n|---|---|---|\n"
+        f"| 1 | Amazon EC2 | [[ev:{top1}]] |\n\n"
+        "Claude Sonnet 4.6 (Amazon Bedrock Edition) 本月有用量。\n\n"
+        f"### 4.2 访问密钥超过 [[ev:{days}]] 天未轮换\n\n"
+        "GuardDuty 提供异常行为检测，本区域尚未启用。"
+    )
+    res = review(draft, [], store, {})
+    assert res.passed, res.issues
+    assert review("本月费用 133 美元。", [], store, {}).issues[0]["rule"] == "R1"
+
+
+def test_r9_judges_heading_with_its_body():
+    b = make_bundle()
+    b.put("ce_sp_recommendation", {"SavingsPlansPurchaseRecommendation": {"SavingsPlansPurchaseRecommendationSummary": {
+        "EstimatedMonthlySavingsAmount": "42.5"}}}, "fixture:rec")
+    store = EvidenceStore("demo-a", "2026-11")
+    a = analyze(b, store, now=NOW)
+    sav = a.metrics["sp_rec_monthly_savings"].evidence_id
+    good = f"#### 建议 2：购买 Compute Savings Plan 以节省费用\n\n预计每月可节省 [[ev:{sav}]]。"
+    assert review(good, [], store, {}).passed
+    bad = "#### 建议 2：购买 Compute Savings Plan 以节省费用\n\n请在控制台查看推荐。"
+    assert review(bad, [], store, {}).issues[0]["rule"] == "R9"
+
+
+def test_r10_and_raw_errors():
+    from msp_insight.pipeline import _register_rec_counts
+    b = make_bundle()
+    store = EvidenceStore("demo-a", "2026-11")
+    a = analyze(b, store, now=NOW)
+    _register_rec_counts(a, store, [Recommendation("x", ["vol-0aaa1111"], "customer", "2026-12-15", "P1", [])])
+    wrong = a.metrics["iam_console_no_mfa"].evidence_id
+    right = a.metrics["rec_total"].evidence_id
+    assert review(f"本月共提出 [[ev:{wrong}]] 项安全类建议。", [], store, {}).issues[0]["rule"] == "R10"
+    assert review(f"本月共提出 [[ev:{right}]] 项建议。", [], store, {}).passed
+    assert review("利用率数据不可用（接口返回 DataUnavailableException）。", [], store, {}).issues[0]["rule"] == "R6"
+
+
+def test_chinese_dates_and_savings_plans_name_are_not_claims():
+    store = EvidenceStore("demo-a", "2026-11")
+    analyze(make_bundle(), store, now=NOW)
+    assert review("2026 年 11 月报告。\n\n### 2.4 节省计划与预留实例覆盖率\n\n见下表。", [], store, {}).passed

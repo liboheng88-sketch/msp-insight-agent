@@ -92,15 +92,31 @@ Hard rules:
 - If a data source is listed under unavailable, say it was not available; never estimate it.
 - Do not use internal terms: 审查, 敞口, 工作量, TAM团队, 汇报对象. Say 评估, 风险, 服务内容, 专属技术服务团队.
 - Evidence-bound statements (a reviewer rejects violations, paragraph by paragraph):
-  * Attribute a cost change to a service ONLY in a paragraph that cites a mover*_delta token for it.
+  * Attribute a cost change to a service ONLY in a paragraph that cites that service's mover*_service and
+    mover*_delta tokens. Otherwise just state the totals without saying why they changed.
+  * The 90-day key-rotation threshold is evidence too: write it as the iam_key_max_age_days token.
+  * Service names that contain digits must be written as their top*_service / mover*_service token.
+  * A recommendation section (heading plus body) that mentions savings must cite sp_rec_monthly_savings or an
+    idle-resource token inside that same section; otherwise describe the action without the word 节省.
   * Never call spending 异常 (anomalous) and never list guessed causes (可能原因, 或许, 推测).
   * Mention savings (节省 / 降低费用) only with an sp_rec_* token or an idle-resource token in the same paragraph.
   * Do not say costs are on-demand (按需价格) unless both sp_coverage_pct and ri_coverage_pct are cited there.
   * If GuardDuty is not enabled, say so; never describe zero findings as a good security posture.
-- Write counts as plain sentences ("共有 [[ev:x]] 台"); never leave a token dangling after a word.
+- Write counts as plain sentences ("共有 [[ev:x]] 台"); never start a sentence with a token and never leave a
+  token dangling after a word.
+- A token means exactly its metric. Never reuse a token for a different quantity. For the number of
+  recommendations use rec_total / rec_p1 / rec_p2 / rec_p3.
+- Never write API error names (anything ending in Exception); just say the data is not available this period.
+- Allowed non-figure digits: priority labels (P1, P1-01), 建议 1, numbered headings (### 2.1), section references
+  (见第三节 3.1), dates, AWS resource ids, IAM user names and service names exactly as they appear in FACTS.
 - Do not describe our internal processes or data-collection problems; the system appendix covers missing data.
 - Output Markdown only. Do not add a data-source, data-availability or footer section; the system appends it.
 """
+
+
+class WriterOutput(BaseModel):
+    report_markdown: str = Field(description="The complete customer report in Markdown, starting with '# '. "
+                                             "No commentary, no explanation of changes.")
 
 
 def run_writer(analysis: AnalysisResult, store: EvidenceStore, recs: list[Recommendation],
@@ -111,5 +127,7 @@ def run_writer(analysis: AnalysisResult, store: EvidenceStore, recs: list[Recomm
               f"RECOMMENDATIONS:\n{json.dumps([r.__dict__ for r in recs], ensure_ascii=False)}\n"
               f"PREVIOUS_STATUS:\n{json.dumps(tracked, ensure_ascii=False)}\n")
     if feedback:
-        prompt += f"REVIEWER_FEEDBACK (fix all of these):\n{json.dumps(feedback, ensure_ascii=False)}\n"
-    return str(agent(prompt)).strip()
+        prompt += (f"REVIEWER_FEEDBACK (rewrite the whole report so that none of these recur):\n"
+                   f"{json.dumps(feedback, ensure_ascii=False)}\n")
+    out: WriterOutput = agent(prompt, structured_output_model=WriterOutput).structured_output
+    return out.report_markdown.strip()

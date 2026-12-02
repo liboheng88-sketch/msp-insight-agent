@@ -15,7 +15,7 @@ from . import agents as agents_mod
 from .analysis import AnalysisResult, analyze
 from .collectors import RawBundle, period_bounds
 from .evidence import EvidenceStore
-from .review import Recommendation, ReviewResult, availability_section, render, review
+from .review import Recommendation, ReviewResult, availability_section, normalize_wording, render, review
 from .tracking import Tracker, evaluate_previous
 
 MAX_ROUNDS = 3
@@ -36,6 +36,18 @@ class JobResult:
     review_history: list[dict] = field(default_factory=list)  # one entry per round: {round, passed, issues}
 
 
+def _register_rec_counts(analysis: AnalysisResult, store: EvidenceStore, recs: list[Recommendation]) -> None:
+    """Counts of recommendations are evidence too, so the Writer never borrows an unrelated number."""
+    counts = {"rec_total": len(recs)}
+    for p in ("P1", "P2", "P3"):
+        counts[f"rec_{p.lower()}"] = sum(1 for r in recs if r.priority == p)
+    for metric, n in counts.items():
+        analysis.metrics[metric] = store.add(
+            prefix="rec", metric=metric, value=n, unit="count", source={"dataset": "advisor", "ref": "pipeline"},
+            derivation=f"count(recommendations{'' if metric == 'rec_total' else ' where priority == ' + metric[4:].upper()})",
+            raw_ref="pipeline:advisor", raw=[r.title for r in recs])
+
+
 def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_root: Path | None = None,
                advisor: Callable = agents_mod.run_advisor, writer: Callable = agents_mod.run_writer) -> JobResult:
     t: dict[str, int] = {}
@@ -51,6 +63,7 @@ def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_roo
     _, _, next_start = period_bounds(bundle.period)
 
     t0 = time.monotonic(); recs = advisor(analysis, store, tracked, next_start); lap("advisor", t0)
+    _register_rec_counts(analysis, store, recs)
 
     feedback: list[dict] | None = None
     history: list[dict] = []
@@ -59,16 +72,18 @@ def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_roo
     rounds = 0
     for rounds in range(1, MAX_ROUNDS + 1):
         t0 = time.monotonic()
-        draft = writer(analysis, store, recs, tracked, customer_label, bundle.period, feedback)
+        draft = normalize_wording(writer(analysis, store, recs, tracked, customer_label, bundle.period, feedback))
         sources = [d for d in bundle.data if d not in analysis.unavailable]
         draft += "\n\n" + availability_section(analysis.unavailable, sources)
         lap(f"writer_r{rounds}", t0)
-        result = review(draft, recs, store, analysis.unavailable)
-        history.append({"round": rounds, "passed": result.passed, "issues": list(result.issues)})
+        ids = [r for f in analysis.findings for r in f.resource_ids] + [r for x in recs for r in x.resource_ids]
+        result = review(draft, recs, store, analysis.unavailable, ids)
+        history.append({"round": rounds, "passed": result.passed, "issues": list(result.issues), "draft": draft})
         if result.passed:
             break
         if any(i["route_to"] == "advisor" for i in result.issues):
             recs = advisor(analysis, store, tracked, next_start)
+            _register_rec_counts(analysis, store, recs)
         feedback = result.issues
 
     store.save()

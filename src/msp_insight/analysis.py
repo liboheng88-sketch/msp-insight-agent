@@ -217,6 +217,10 @@ def analyze_security(bundle: RawBundle, store: EvidenceStore, out: AnalysisResul
                 if r.get(f"access_key_{k}_active") == "true" and ts and (now - ts).days > KEY_MAX_AGE_DAYS:
                     old_keys.append(f"{r['user']}:key{k}")
         src = _src(bundle, "iam_credential_report")
+        out.metrics["iam_key_max_age_days"] = store.add(
+            prefix="iam", metric="iam_key_max_age_days", value=KEY_MAX_AGE_DAYS, unit="days",
+            source={"dataset": "policy", "ref": "msp_insight.analysis.KEY_MAX_AGE_DAYS"},
+            derivation="MSP policy threshold for access-key rotation", raw_ref="config", raw=KEY_MAX_AGE_DAYS)
         ev_k = store.add(prefix="iam", metric="iam_old_keys", value=len(old_keys), unit="count", source=src,
                          derivation=f"active access keys last rotated > {KEY_MAX_AGE_DAYS} days before {now.date()}",
                          raw_ref=bundle.refs["iam_credential_report"], raw=rep)
