@@ -145,3 +145,37 @@ def test_newer_job_record_wins_over_a_stale_status_file(monkeypatch):
     # the Runtime finished but the worker never wrote the final status: the newer job record resolves it
     fake.put(f"{base}/job.json", {"status": "review_failed", "finished_at": "2026-12-03T03:02:30+00:00"})
     assert web_api._status("demo-a", "2026-11")["state"] == "review_failed"
+
+
+# ---------------------------------------------------------------- personal data masking
+
+def test_masking_changes_strings_only():
+    data = {"draft": "MFA missing for alice.wang@example.com and zoe.li@example.com",
+            "arn": "arn:aws:iam::123456789012:user/x", "cost": 559.12, "count": 6,
+            "ids": ["ev-2026-11-ce-0004", "ses-smtp-user.20260521-153850", "vol-068d63c147533a530"],
+            "sha": "a" * 20 + "123456789012" + "b" * 32,
+            "users": {"nick.niu@partner.example.cn": 1}}
+    m = web_api.mask_personal_data(data)
+    assert m["draft"] == "MFA missing for a***@example.com and z***@example.com"
+    assert m["arn"] == "arn:aws:iam::************:user/x"
+    assert (m["cost"], m["count"], m["ids"], m["sha"]) == (559.12, 6, data["ids"], data["sha"])
+    assert m["users"] == {"n***@partner.example.cn": 1}
+
+
+def test_judge_always_gets_masked_data_and_tam_can_opt_in(monkeypatch):
+    fake = FakeS3()
+    monkeypatch.setattr(web_api, "s3", fake)
+    fake.put("jobs/demo-a/2026-11/job.json", {"status": "awaiting_approval",
+                                              "recommendations": [{"resource_ids": ["alice.wang@example.com"]}]})
+
+    def get(groups, query=None):
+        ev = {"requestContext": {"http": {"method": "GET"},
+                                 "authorizer": {"jwt": {"claims": {"cognito:groups": groups, "email": "x@example.com"}}}},
+              "rawPath": "/api/jobs/demo-a/2026-11", "queryStringParameters": query}
+        return json.loads(web_api.handler(ev, None)["body"])
+
+    judge = get("[judge]", {"mask": "0"})  # a judge cannot switch masking off
+    assert judge["masked"] and judge["job"]["recommendations"][0]["resource_ids"] == ["a***@example.com"]
+    assert judge["job_version"] == "v1"
+    assert get("[tam]")["job"]["recommendations"][0]["resource_ids"] == ["alice.wang@example.com"]
+    assert get("[tam]", {"mask": "1"})["job"]["recommendations"][0]["resource_ids"] == ["a***@example.com"]

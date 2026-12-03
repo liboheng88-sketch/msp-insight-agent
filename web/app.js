@@ -3,7 +3,20 @@
 
 const $ = (id) => document.getElementById(id);
 const state = { cfg: null, token: sessionStorage.getItem("idToken"), user: null, role: null,
-                period: null, detail: null, poll: null };
+                period: null, detail: null, poll: null, mask: sessionStorage.getItem("mask") === "1" };
+
+// Judges always get masked data from the API; the account team can switch it on (e.g. to record a public demo).
+const maskQuery = (sep) => (state.role === "tam" && state.mask ? `${sep}mask=1` : "");
+
+function maskToggle() {
+  const judge = state.role === "judge";
+  const box = el("input", { type: "checkbox", id: "mask", ...(judge || state.mask ? { checked: "" } : {}), ...(judge ? { disabled: "" } : {}),
+    onchange: (e) => {
+      state.mask = e.target.checked; sessionStorage.setItem("mask", state.mask ? "1" : "0");
+      if (state.detail && !$("detail").classList.contains("hidden")) openDetail(state.detail.summary.tenant_id); else loadPortfolio();
+    } });
+  return el("label", { class: "mask", title: judge ? "Always on for judges" : "Mask e-mail addresses and AWS account ids" }, box, " Mask personal data");
+}
 
 // ---------------------------------------------------------------- utilities
 
@@ -78,9 +91,10 @@ function stopPoll() { if (state.poll) clearTimeout(state.poll); state.poll = nul
 async function loadPortfolio() {
   stopPoll();
   state.period = $("period").value;
-  const data = await api(`/api/tenants?period=${encodeURIComponent(state.period)}`);
+  const data = await api(`/api/tenants?period=${encodeURIComponent(state.period)}${maskQuery("&")}`);
   state.role = data.role; state.user = data.user;
-  $("who").replaceChildren(`${data.user} (${data.role})`, el("button", { class: "secondary", onclick: logout }, "Sign out"));
+  $("who").replaceChildren(`${data.user} (${data.role})`, " ", maskToggle(), " ",
+    el("button", { class: "secondary", onclick: logout }, "Sign out"));
   const rows = data.tenants.map((t) => el("tr", {},
     el("td", {}, t.label, el("div", { class: "hint" }, t.tenant_id)),
     el("td", {}, badge(t.state), t.error ? el("div", { class: "error" }, t.error) : ""),
@@ -104,7 +118,7 @@ async function startJob(tenantId) {
 
 async function openDetail(tenantId) {
   stopPoll();
-  const d = await api(`/api/jobs/${encodeURIComponent(tenantId)}/${encodeURIComponent(state.period)}`);
+  const d = await api(`/api/jobs/${encodeURIComponent(tenantId)}/${encodeURIComponent(state.period)}${maskQuery("?")}`);
   state.detail = d;
   $("detail-title").textContent = `${tenantId} · ${state.period}`;
   $("detail-state").replaceWith(Object.assign(badge(d.summary.state), { id: "detail-state" }));

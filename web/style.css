@@ -10,6 +10,8 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .brand .sub { font-weight: 400; color: #cbd2d9; margin-left: 8px; font-size: 13px; }
 .who { font-size: 13px; color: #cbd2d9; }
 .who button { margin-left: 12px; }
+.who .mask { margin-left: 12px; cursor: pointer; }
+.who .mask input { vertical-align: middle; }
 main { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
 .hidden { display: none !important; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }

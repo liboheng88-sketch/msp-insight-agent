@@ -37,6 +37,8 @@ BUCKET = os.environ.get("MSP_BUCKET", "")
 RUNTIME_ARN = os.environ.get("MSP_RUNTIME_ARN", "")
 TENANT_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+EMAIL_RE = re.compile(r"\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b")
+ACCOUNT_RE = re.compile(r"(?<![\w-])\d{12}(?![\w-])")
 s3 = boto3.client("s3", region_name=REGION)
 
 
@@ -60,6 +62,21 @@ def _role(claims: dict) -> str | None:
 
 def _allowed(role: str, tenant_id: str) -> bool:
     return role == "tam" or (role == "judge" and tenant_id.startswith("demo-"))
+
+
+def mask_personal_data(obj):
+    """Mask e-mail addresses (IAM user names are often e-mails) and 12-digit AWS account ids in every string.
+
+    Judges always get the masked view; the account team can ask for it (?mask=1), for example to record a
+    public demo. Only strings change, so figures, evidence ids and the JSON structure stay intact.
+    """
+    if isinstance(obj, str):
+        return ACCOUNT_RE.sub("************", EMAIL_RE.sub(lambda m: f"{m.group(1)}***@{m.group(2)}", obj))
+    if isinstance(obj, list):
+        return [mask_personal_data(x) for x in obj]
+    if isinstance(obj, dict):
+        return {mask_personal_data(k): mask_personal_data(v) for k, v in obj.items()}
+    return obj
 
 
 def _get(key: str, as_json: bool = True):
@@ -193,14 +210,16 @@ def handler(event, context):
     user = claims.get("email") or claims.get("cognito:username") or "unknown"
     if role is None:
         return _resp(403, {"error": "no role assigned"})
+    query = event.get("queryStringParameters") or {}
+    mask = role == "judge" or query.get("mask") == "1"
 
     if method == "GET" and path == "/api/tenants":
-        period = (event.get("queryStringParameters") or {}).get("period", "")
+        period = query.get("period", "")
         if not PERIOD_RE.match(period):
             return _resp(400, {"error": "period must be YYYY-MM"})
         tenants = [t for t in list_tenants() if _allowed(role, t["tenant_id"])]
-        return _resp(200, {"role": role, "user": user,
-                           "tenants": [{**t, **_status(t["tenant_id"], period)} for t in tenants]})
+        return _resp(200, {"role": role, "user": user, "masked": mask, "tenants": [
+            mask_personal_data(s) if mask else s for s in ({**t, **_status(t["tenant_id"], period)} for t in tenants)]})
 
     if method == "POST" and path == "/api/jobs":
         body = json.loads(event.get("body") or "{}")
@@ -242,11 +261,13 @@ def handler(event, context):
             return _resp(200, appr)
         if method == "GET" and not approve:
             rec = _load(tenant_id, period)
-            return _resp(200, {
-                "summary": _summary(tenant_id, period, rec), "role": role,
-                "job": rec["job"], "job_version": rec["version"],
-                "draft": _get(f"reports/{base}/draft.md", as_json=False),
+            body = {
+                "summary": _summary(tenant_id, period, rec),
+                "job": rec["job"], "draft": _get(f"reports/{base}/draft.md", as_json=False),
                 "evidence": _get(f"evidence/{base}/evidence.json"),
                 "approval": rec["approval"], "superseded_approval": rec["superseded_approval"],
-            })
+            }
+            # role, version and the masking flag are control data and are never rewritten
+            return _resp(200, {**(mask_personal_data(body) if mask else body),
+                               "role": role, "job_version": rec["version"], "masked": mask})
     return _resp(404, {"error": "not found"})
