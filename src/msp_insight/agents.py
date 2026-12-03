@@ -52,6 +52,9 @@ class RecModel(BaseModel):
     priority: Literal["P1", "P2", "P3"]
     evidence_ids: list[str] = Field(min_length=1)
     rationale: str
+    action_type: Literal["remove_resource", "configure", "purchase", "investigate", "other"] = Field(
+        description="remove_resource only when the action deletes/releases/terminates the listed resources; "
+                    "then next month's inventory verifies completion")
 
 
 class AdvisorOutput(BaseModel):

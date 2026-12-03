@@ -49,6 +49,7 @@ class Recommendation:
     priority: str  # P1 | P2 | P3
     evidence_ids: list[str]
     rationale: str = ""
+    action_type: str = "other"  # remove_resource | configure | purchase | investigate | other
 
 
 @dataclass

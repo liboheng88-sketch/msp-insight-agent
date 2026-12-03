@@ -36,6 +36,16 @@ def inventory_ids(bundle: RawBundle) -> set[str]:
 
 
 TRACKABLE_DATASETS = ("ec2_volumes", "ec2_addresses", "ec2_instances")
+REMOVAL_WORDS = ("delete", "release", "terminate", "remove", "clean up", "删除", "释放", "终止", "清理")
+
+
+def is_removal(rec: dict) -> bool:
+    """Only removal recommendations can be verified by a resource disappearing from inventory.
+    A Savings Plans purchase that lists instance ids is NOT done when those instances still exist."""
+    if rec.get("action_type") not in (None, "", "other"):
+        return rec["action_type"] == "remove_resource"
+    title = rec.get("title", "").lower()  # records written before action_type existed
+    return any(w in title for w in REMOVAL_WORDS)
 
 
 def evaluate_previous(previous: list[dict], bundle: RawBundle) -> list[dict]:
@@ -46,8 +56,9 @@ def evaluate_previous(previous: list[dict], bundle: RawBundle) -> list[dict]:
     out = []
     for p in previous:
         res = [r for r in p.get("resource_ids", []) if r.startswith(("vol-", "i-", "eipalloc-"))]
-        if not res:
-            out.append({**p, "status": "manual", "status_reason": "not resource-based; TAM to confirm"})
+        if not res or not is_removal(p):
+            out.append({**p, "status": "manual",
+                        "status_reason": "cannot be verified from inventory; account team to confirm"})
             continue
         remaining = [r for r in res if r in inv]
         resolved = [r for r in res if r not in inv]
