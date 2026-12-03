@@ -1,0 +1,231 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker>
+<marker id="ahs" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#374151"/></marker>
+<marker id="ahr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#C62828"/></marker>
+</defs>
+<rect width="2400" height="1600" fill="#FAFBFC"/>
+<text x="30" y="70" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="bold" fill="#12304F" text-anchor="start">MSP Insight Agent - architecture (Track 1: Run Your MSP Better)</text>
+<rect x="15" y="105" width="285" height="1220" rx="20" fill="#F3F8FE" stroke="#2F6DB5" stroke-width="3"/>
+<text x="35" y="148" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="bold" fill="#12304F" text-anchor="start">Users</text>
+<rect x="27" y="215" width="261" height="106" rx="14" fill="#E3EEFB" stroke="#2F6DB5" stroke-width="2.5"/>
+<text x="157.5" y="247.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#12304F" text-anchor="middle">TAM (account team):</text>
+<text x="157.5" y="275.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">generate, review,</text>
+<text x="157.5" y="303.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">approve</text>
+<rect x="27" y="375" width="261" height="134" rx="14" fill="#E3EEFB" stroke="#2F6DB5" stroke-width="2.5"/>
+<text x="157.5" y="407.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#12304F" text-anchor="middle">Judge:</text>
+<text x="157.5" y="435.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">demo tenant only,</text>
+<text x="157.5" y="463.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">read-only, personal</text>
+<text x="157.5" y="491.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">data masked</text>
+<rect x="320" y="105" width="1490" height="1220" rx="22" fill="#FFFFFF" stroke="#4B5563" stroke-width="4"/>
+<text x="345" y="148" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="bold" fill="#1F2937" text-anchor="start">MSP AWS account (us-east-1)</text>
+<rect x="355" y="162" width="1010" height="318" rx="16" fill="#F3F8FE" stroke="#2F6DB5" stroke-width="2.5"/>
+<text x="375" y="198" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#12304F" text-anchor="start">Web console and API</text>
+<rect x="375" y="215" width="275" height="106" rx="14" fill="#E3EEFB" stroke="#2F6DB5" stroke-width="2.5"/>
+<text x="512.5" y="261.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#12304F" text-anchor="middle">Amazon CloudFront</text>
+<text x="512.5" y="289.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">static console + /api/*</text>
+<rect x="750" y="215" width="290" height="106" rx="14" fill="#E3EEFB" stroke="#2F6DB5" stroke-width="2.5"/>
+<text x="895.0" y="247.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#12304F" text-anchor="middle">Amazon API Gateway</text>
+<text x="895.0" y="275.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">HTTP API, Cognito</text>
+<text x="895.0" y="303.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">JWT authorizer</text>
+<rect x="1100" y="215" width="230" height="106" rx="14" fill="#E3EEFB" stroke="#2F6DB5" stroke-width="2.5"/>
+<text x="1215.0" y="261.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#12304F" text-anchor="middle">AWS Lambda</text>
+<text x="1215.0" y="289.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">msp-insight-api</text>
+<rect x="375" y="380" width="275" height="78" rx="14" fill="#E1F3E6" stroke="#3E8E4F" stroke-width="2.5"/>
+<text x="512.5" y="412.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#16391F" text-anchor="middle">Amazon S3</text>
+<text x="512.5" y="440.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#16391F" text-anchor="middle">web/ (OAC)</text>
+<rect x="750" y="380" width="290" height="78" rx="14" fill="#E3EEFB" stroke="#2F6DB5" stroke-width="2.5"/>
+<text x="895.0" y="412.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#12304F" text-anchor="middle">Amazon Cognito</text>
+<text x="895.0" y="440.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">groups tam, judge</text>
+<rect x="1405" y="215" width="375" height="106" rx="14" fill="#E3EEFB" stroke="#2F6DB5" stroke-width="2.5"/>
+<text x="1592.5" y="247.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#12304F" text-anchor="middle">Amazon EventBridge Scheduler</text>
+<text x="1592.5" y="275.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">monthly, 1st 02:00</text>
+<text x="1592.5" y="303.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">Asia/Shanghai</text>
+<path d="M288,250 H375" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="338" cy="250" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="338" y="258" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">1</text>
+<path d="M288,442 H338 V295 H375" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M512,321 V380" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M650,268 H750" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="700" y="254" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#12304F" text-anchor="middle">/api/*</text>
+<path d="M1040,268 H1100" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M895,380 V321" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#ah)"/>
+<path d="M1405,268 H1330" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="1367" cy="232" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1367" y="240" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">1</text>
+<path d="M1160,321 V500" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="1160" cy="400" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1160" y="408" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">1</text>
+<path d="M1290,321 V1110" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="1290" cy="400" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1290" y="408" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">7</text>
+<rect x="770" y="500" width="480" height="662" rx="18" fill="#FFF7EB" stroke="#D9822B" stroke-width="3"/>
+<text x="790" y="538" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#5A2D00" text-anchor="start">Amazon Bedrock AgentCore Runtime</text>
+<rect x="790" y="562" width="400" height="78" rx="14" fill="#FFEBD2" stroke="#D9822B" stroke-width="2.5"/>
+<text x="990.0" y="594.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#5A2D00" text-anchor="middle">Collector (MCP client, SigV4)</text>
+<text x="990.0" y="622.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">calls the 6 read-only tools</text>
+<rect x="790" y="664" width="400" height="78" rx="14" fill="#FFEBD2" stroke="#D9822B" stroke-width="2.5"/>
+<text x="990.0" y="696.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#5A2D00" text-anchor="middle">Analysis + evidence (code)</text>
+<text x="990.0" y="724.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">every figure becomes evidence</text>
+<rect x="790" y="766" width="400" height="78" rx="14" fill="#ECE3F9" stroke="#7B52B8" stroke-width="2.5"/>
+<text x="990.0" y="798.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#2E1A52" text-anchor="middle">Advisor agent (Strands)</text>
+<text x="990.0" y="826.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#2E1A52" text-anchor="middle">structured output</text>
+<rect x="790" y="868" width="400" height="78" rx="14" fill="#ECE3F9" stroke="#7B52B8" stroke-width="2.5"/>
+<text x="990.0" y="900.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#2E1A52" text-anchor="middle">Writer agent (Strands)</text>
+<text x="990.0" y="928.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#2E1A52" text-anchor="middle">report with [[ev:id]] tokens</text>
+<rect x="790" y="970" width="400" height="134" rx="14" fill="#FFEBD2" stroke="#D9822B" stroke-width="2.5"/>
+<text x="990.0" y="1002.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#5A2D00" text-anchor="middle">Reviewer (code)</text>
+<text x="990.0" y="1030.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">R1 R2 R5 R6 R8 R9 R10 R11</text>
+<text x="990.0" y="1058.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">fail: back to Writer or Advisor</text>
+<text x="990.0" y="1086.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">max 3 rounds</text>
+<path d="M990,640 V664" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M990,742 V766" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M990,844 V868" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M990,946 V970" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M1190,1037 H1220 V805 H1192" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M1220,907 H1192" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="1220" cy="1000" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1220" y="1008" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">5</text>
+<rect x="790" y="1118" width="190" height="34" rx="17" fill="#FFFFFF" stroke="#D9822B" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="885" y="1142" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">ADOT tracing</text>
+<rect x="340" y="720" width="360" height="240" rx="16" fill="#F7F2FD" stroke="#7B52B8" stroke-width="2.5"/>
+<text x="360" y="757" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#2E1A52" text-anchor="start">Amazon Bedrock</text>
+<rect x="358" y="775" width="324" height="56" rx="14" fill="#ECE3F9" stroke="#7B52B8" stroke-width="2.5"/>
+<text x="520.0" y="810.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#2E1A52" text-anchor="middle">Claude Sonnet 4.6</text>
+<rect x="358" y="848" width="324" height="90" rx="14" fill="#ECE3F9" stroke="#7B52B8" stroke-width="2.5"/>
+<text x="520.0" y="886.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#2E1A52" text-anchor="middle">Bedrock Guardrails (R7)</text>
+<text x="520.0" y="914.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#2E1A52" text-anchor="middle">on every model call</text>
+<path d="M770,805 H700" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M770,907 H700" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="735" cy="776" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="735" y="784" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">5</text>
+<circle cx="735" cy="878" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="735" y="886" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">5</text>
+<rect x="340" y="995" width="360" height="106" rx="14" fill="#FFEBD2" stroke="#D9822B" stroke-width="2.5"/>
+<text x="520.0" y="1027.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#5A2D00" text-anchor="middle">AgentCore Memory</text>
+<text x="520.0" y="1055.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">recommendations per</text>
+<text x="520.0" y="1083.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">tenant and month</text>
+<path d="M770,1040 H700" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<circle cx="735" cy="1008" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="735" y="1016" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">4</text>
+<circle cx="735" cy="1073" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="735" y="1081" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">6</text>
+<rect x="1320" y="500" width="470" height="208" rx="16" fill="#FFF7EB" stroke="#D9822B" stroke-width="2.5"/>
+<text x="1340" y="535" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#5A2D00" text-anchor="start">AgentCore Gateway</text>
+<text x="1340" y="563" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="start">MCP, IAM auth</text>
+<rect x="1340" y="585" width="430" height="108" rx="14" fill="#FFEBD2" stroke="#D9822B" stroke-width="2.5"/>
+<text x="1555.0" y="618.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#5A2D00" text-anchor="middle">AgentCore Policy</text>
+<text x="1555.0" y="646.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">Cedar, ENFORCE: only 6</text>
+<text x="1555.0" y="674.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">read-only tools</text>
+<rect x="1320" y="798" width="470" height="106" rx="14" fill="#FFEBD2" stroke="#D9822B" stroke-width="2.5"/>
+<text x="1555.0" y="830.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#5A2D00" text-anchor="middle">AWS Lambda: msp-insight-tools</text>
+<text x="1555.0" y="858.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">6 read-only tools;</text>
+<text x="1555.0" y="886.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#5A2D00" text-anchor="middle">write tool refused</text>
+<rect x="1320" y="940" width="470" height="106" rx="14" fill="#E1F3E6" stroke="#3E8E4F" stroke-width="2.5"/>
+<text x="1555.0" y="972.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#16391F" text-anchor="middle">AWS Systems Manager Parameter Store</text>
+<text x="1555.0" y="1000.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#16391F" text-anchor="middle">tenant registry,</text>
+<text x="1555.0" y="1028.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#16391F" text-anchor="middle">ExternalId (SecureString)</text>
+<rect x="1320" y="1070" width="470" height="106" rx="14" fill="#E1F3E6" stroke="#3E8E4F" stroke-width="2.5"/>
+<text x="1555.0" y="1102.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#16391F" text-anchor="middle">Amazon S3 data bucket</text>
+<text x="1555.0" y="1130.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#16391F" text-anchor="middle">reports/ evidence/ jobs/</text>
+<text x="1555.0" y="1158.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#16391F" text-anchor="middle">(versioned, encrypted)</text>
+<rect x="1320" y="1200" width="470" height="78" rx="14" fill="#E1F3E6" stroke="#3E8E4F" stroke-width="2.5"/>
+<text x="1555.0" y="1232.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#16391F" text-anchor="middle">Amazon CloudWatch</text>
+<text x="1555.0" y="1260.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#16391F" text-anchor="middle">logs, traces (AgentCore Observability)</text>
+<path d="M1190,601 H1320" fill="none" stroke="#FFFFFF" stroke-width="14"/>
+<path d="M1190,601 H1320" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="1222" cy="601" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1222" y="609" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">2</text>
+<path d="M1380,708 V798" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M1750,708 V798" fill="none" stroke="#C62828" stroke-width="4" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#ahr)"/>
+<circle cx="1750" cy="746" r="19" fill="#FFFFFF" stroke="#C62828" stroke-width="3"/>
+<path d="M1741,737 L1759,755 M1759,737 L1741,755" stroke="#C62828" stroke-width="5" stroke-linecap="round"/>
+<text x="1722" y="742" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#C62828" text-anchor="end">delete_unattached_volume:</text>
+<text x="1722" y="770" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#C62828" text-anchor="end">denied by Policy (0.4 s)</text>
+<path d="M1555,904 V940" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="1600" cy="922" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1600" y="930" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">3</text>
+<path d="M1250,1110 H1320" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="1290" cy="1110" r="6" fill="#374151"/>
+<circle cx="1269" cy="1080" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1269" y="1088" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">6</text>
+<path d="M1100,1162 V1239 H1320" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="1200" cy="1239" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1200" y="1247" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">6</text>
+<rect x="1850" y="700" width="530" height="625" rx="20" fill="#F6F7F8" stroke="#7A828C" stroke-width="3"/>
+<text x="1870" y="740" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="bold" fill="#272C33" text-anchor="start">Customer AWS account</text>
+<text x="1870" y="772" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#272C33" text-anchor="start">(one per tenant)</text>
+<rect x="1880" y="798" width="470" height="106" rx="14" fill="#ECEEF1" stroke="#7A828C" stroke-width="2.5"/>
+<text x="2115.0" y="830.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#272C33" text-anchor="middle">IAM role</text>
+<text x="2115.0" y="858.7" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#272C33" text-anchor="middle">MspInsightAgentReadOnly</text>
+<text x="2115.0" y="886.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#272C33" text-anchor="middle">(ExternalId)</text>
+<path d="M1790,851 H1880" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round" marker-end="url(#ah)"/>
+<circle cx="1835" cy="851" r="18" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1835" y="859" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">3</text>
+<path d="M1905,904 V1249" fill="none" stroke="#374151" stroke-width="4" stroke-linejoin="round"/>
+<rect x="1940" y="950" width="410" height="54" rx="14" fill="#ECEEF1" stroke="#7A828C" stroke-width="2.5"/>
+<text x="2145.0" y="984.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#272C33" text-anchor="middle">AWS Cost Explorer</text>
+<path d="M1905,977 H1940" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round" marker-end="url(#ah)"/>
+<rect x="1940" y="1018" width="410" height="54" rx="14" fill="#ECEEF1" stroke="#7A828C" stroke-width="2.5"/>
+<text x="2145.0" y="1052.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#272C33" text-anchor="middle">Amazon EC2 / EBS</text>
+<path d="M1905,1045 H1940" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round" marker-end="url(#ah)"/>
+<rect x="1940" y="1086" width="410" height="54" rx="14" fill="#ECEEF1" stroke="#7A828C" stroke-width="2.5"/>
+<text x="2145.0" y="1120.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#272C33" text-anchor="middle">AWS IAM credential report</text>
+<path d="M1905,1113 H1940" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round" marker-end="url(#ah)"/>
+<rect x="1940" y="1154" width="410" height="54" rx="14" fill="#ECEEF1" stroke="#7A828C" stroke-width="2.5"/>
+<text x="2145.0" y="1188.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#272C33" text-anchor="middle">Amazon GuardDuty</text>
+<path d="M1905,1181 H1940" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round" marker-end="url(#ah)"/>
+<rect x="1940" y="1222" width="410" height="54" rx="14" fill="#ECEEF1" stroke="#7A828C" stroke-width="2.5"/>
+<text x="2145.0" y="1256.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#272C33" text-anchor="middle">AWS Health</text>
+<path d="M1905,1249 H1940" fill="none" stroke="#374151" stroke-width="3" stroke-linejoin="round" marker-end="url(#ah)"/>
+<rect x="1850" y="105" width="530" height="340" rx="16" fill="#FFFFFF" stroke="#4B5563" stroke-width="2.5"/>
+<text x="1875" y="145" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="bold" fill="#1F2937" text-anchor="start">Colour key</text>
+<rect x="1875" y="170" width="44" height="30" rx="6" fill="#E3EEFB" stroke="#2F6DB5" stroke-width="2.5"/>
+<text x="1935" y="193" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Users and web console</text>
+<rect x="1875" y="216" width="44" height="30" rx="6" fill="#FFEBD2" stroke="#D9822B" stroke-width="2.5"/>
+<text x="1935" y="239" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Amazon Bedrock AgentCore</text>
+<rect x="1875" y="262" width="44" height="30" rx="6" fill="#ECE3F9" stroke="#7B52B8" stroke-width="2.5"/>
+<text x="1935" y="285" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Amazon Bedrock models</text>
+<rect x="1875" y="308" width="44" height="30" rx="6" fill="#E1F3E6" stroke="#3E8E4F" stroke-width="2.5"/>
+<text x="1935" y="331" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Storage and data</text>
+<rect x="1875" y="354" width="44" height="30" rx="6" fill="#ECEEF1" stroke="#7A828C" stroke-width="2.5"/>
+<text x="1935" y="377" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Customer AWS account</text>
+<path d="M1875,415 H1919" fill="none" stroke="#C62828" stroke-width="4" stroke-linejoin="round" stroke-dasharray="8 6"/>
+<text x="1935" y="423" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#C62828" text-anchor="start">Denied by AgentCore Policy</text>
+<rect x="1850" y="470" width="530" height="130" rx="16" fill="#FFFFFF" stroke="#4B5563" stroke-width="2.5"/>
+<text x="1870" y="508" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Nothing destructive is executed: deletions are only</text>
+<text x="1870" y="538" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">recommended to the owner. Infrastructure is</text>
+<text x="1870" y="568" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">deployed with AWS CloudFormation.</text>
+<rect x="20" y="1345" width="2360" height="205" rx="16" fill="#FFFFFF" stroke="#4B5563" stroke-width="2.5"/>
+<circle cx="62" cy="1379" r="17" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="62" y="1387" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="89" y="1386" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">TAM clicks Generate, or the monthly schedule fires; the API Lambda</text>
+<text x="89" y="1413" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">invokes AgentCore Runtime.</text>
+<circle cx="62" cy="1441" r="17" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="62" y="1449" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="89" y="1448" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Runtime calls Gateway tools over MCP (SigV4); AgentCore Policy</text>
+<text x="89" y="1475" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">authorizes every call.</text>
+<circle cx="62" cy="1503" r="17" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="62" y="1511" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="89" y="1510" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Tools Lambda assumes the customer's read-only role (ExternalId from</text>
+<text x="89" y="1537" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Parameter Store) and reads the APIs.</text>
+<circle cx="842" cy="1379" r="17" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="842" y="1387" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="869" y="1386" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Analysis in code produces evidence records; last month's</text>
+<text x="869" y="1413" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">recommendations come from Memory.</text>
+<circle cx="842" cy="1441" r="17" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="842" y="1449" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="869" y="1448" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Advisor and Writer call Bedrock (Guardrail on every call); Reviewer sends</text>
+<text x="869" y="1475" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">drafts back (max 3 rounds).</text>
+<circle cx="842" cy="1503" r="17" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="842" y="1511" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">6</text>
+<text x="869" y="1510" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">Report, draft, evidence, job record go to S3; recommendations to Memory;</text>
+<text x="869" y="1537" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">traces to CloudWatch.</text>
+<circle cx="1622" cy="1379" r="17" fill="#1F2A37" stroke="#FFFFFF" stroke-width="3"/>
+<text x="1622" y="1387" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">7</text>
+<text x="1649" y="1386" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">TAM opens the report, clicks any figure to see its evidence, approves</text>
+<text x="1649" y="1413" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#1F2937" text-anchor="start">(approval bound to that report version).</text>
+<path d="M1605,1444 H1639" fill="none" stroke="#C62828" stroke-width="4" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#ahr)"/>
+<text x="1649" y="1448" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#C62828" text-anchor="start">Write tool denied by Policy; the Lambda is never invoked.</text>
+<text x="1200" y="1584" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="bold" fill="#12304F" text-anchor="middle">Figures are computed in code and carried as evidence; agents may only cite evidence tokens.</text>
+</svg>

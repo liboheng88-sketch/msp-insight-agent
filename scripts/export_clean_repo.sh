@@ -29,6 +29,15 @@ cd "$DEST"
 FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch -f --index-filter \
   'git rm -r -q --cached --ignore-unmatch build' --prune-empty -- --all >/dev/null
 
+# Optional: rewrite test fixtures in every commit with a sed script kept OUTSIDE the repository
+# (e.g. to replace real IAM user names that once appeared in test data). Only tests/ is touched.
+if [ -n "${SCRUB_SED:-}" ]; then
+  SCRUB_SED="$(cd "$(dirname "$SCRUB_SED")" && pwd)/$(basename "$SCRUB_SED")"
+  FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch -f --tree-filter \
+    "if [ -d tests ]; then find tests -type f -name '*.py' -exec sed -i.scrub -f '$SCRUB_SED' {} \; -exec rm -f {}.scrub \; ; fi" \
+    -- --all >/dev/null
+fi
+
 # Drop the backup refs written by filter-branch, the clone's origin and the reflog.
 git for-each-ref --format='%(refname)' refs/original/ | xargs -n 1 -I{} git update-ref -d {}
 git remote remove origin 2>/dev/null || true

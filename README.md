@@ -18,8 +18,8 @@ values, not measured by the system).
 
 ![Architecture](docs/architecture.png)
 
-*(docs/architecture.png is added at submission.)* The high-level design document is
-`docs/HLD.pdf` [TBD: HLD file name and format, added at submission].
+One report run is drawn in [docs/pipeline.png](docs/pipeline.png) (SVG sources next to the PNGs). The
+high-level design document is [docs/HLD_MSP_Insight_Agent.pdf](docs/HLD_MSP_Insight_Agent.pdf).
 
 Deployed in one AWS account owned by the MSP, region us-east-1:
 
@@ -138,9 +138,11 @@ submission period (first commit 2026-12-03 00:21 Asia/Shanghai):
 | `scripts/policy_demo.py` | Shows the Gateway allowing a read tool and denying the write tool. |
 | `scripts/run_local.py` | Runs the full pipeline locally against a real tenant. |
 | `scripts/export_clean_repo.sh` | Exports a copy of the repository without `build/` in its history. |
-| `tests/test_pipeline.py`, `tests/test_gateway_web.py` | 28 offline unit tests (no AWS calls). |
+| `tests/test_pipeline.py`, `tests/test_gateway_web.py` | 29 offline unit tests (no AWS calls). |
 | `docs/DEPLOYMENT.md` | Step-by-step deployment procedure. |
 | `docs/DEPLOYED_RESOURCES.md` | Inventory of the deployed resources and the teardown order. |
+| `docs/architecture.png`, `docs/pipeline.png` (+ `.svg`) | Architecture diagram and one report run. |
+| `docs/HLD_MSP_Insight_Agent.pdf` | High-level design document. |
 
 ## Prerequisites
 
@@ -202,7 +204,7 @@ uv pip install --python .venv -e ".[dev]"
 .venv/bin/python -m pytest -q
 ```
 
-The 28 tests make no AWS calls. Importing `msp_insight.web_api` creates boto3 clients, which
+The 29 tests make no AWS calls. Importing `msp_insight.web_api` creates boto3 clients, which
 resolves the default credential chain. If your default credentials come from `aws login`, install
 `botocore[crt]` first (`uv pip install --python .venv "botocore[crt]"`).
 
@@ -244,11 +246,13 @@ call the Bedrock model.
   spans for the invocation, each Strands agent, each model call (with token usage and cost), and the
   Memory and S3/SSM calls. The Runtime entry point must run under `opentelemetry-instrument`, or a
   direct code deployment emits no traces.
-- Measured model cost for one September 2026 report (one review round, from the trace): Advisor
-  4,861 input and 2,335 output tokens, $0.0546. Writer 7,335 input and 4,970 output tokens, $0.1062.
-  Total about $0.16. Each extra review round adds one Writer call.
-- Measured run times for the demo tenant: 75.6 s in the Runtime for September 2026 (1 review round);
-  158.7 s end to end for November 2026 (2 review rounds, includes collection through the Gateway).
+- Measured model cost for the November 2026 report (one review round, with cross-month tracking,
+  from the trace): Advisor 8,195 input and 3,494 output tokens, $0.0847. Writer 11,656 input and
+  6,527 output tokens, $0.1462. Total $0.23. The September 2026 report (no previous month) cost
+  about $0.16. Each extra review round adds one Writer call.
+- Measured run times for the demo tenant: 104.2 s end to end in the Runtime for November 2026
+  (1 review round, includes collection through the Gateway); 75.6 s for September 2026. Earlier
+  runs that needed 2 or 3 review rounds took 158.7 s and 220.6 s.
 - Review time per report after the change has not been measured: [TBD: TAM review time for one report].
 
 ## Limitations
@@ -272,5 +276,6 @@ the platform stack).
 ## Sharing a clean copy
 
 `scripts/export_clean_repo.sh <dest-dir>` clones this repository into `<dest-dir>` and removes the
-`build/` directory (deployment packages committed early on) from every commit. The source repository
-is not modified.
+`build/` directory (deployment packages committed early on) from every commit. With
+`SCRUB_SED=<file>` it also rewrites test fixtures in every commit with a sed script kept outside the
+repository. The source repository is not modified.

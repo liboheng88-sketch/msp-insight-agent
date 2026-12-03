@@ -475,7 +475,7 @@ Use a month for which the account has cost data.
 
 The script prints a summary (status, review rounds, timings, review history, unavailable data sources,
 the S3 locations) and writes the full response to `out.json`. The caller needs
-`bedrock-agentcore:InvokeAgentRuntime`. Measured runs in the deployed account took 75.6 s (one review round) and 158.7 s (two rounds, including collection).
+`bedrock-agentcore:InvokeAgentRuntime`. Measured runs in the deployed account took 75.6 s and 104.2 s with one review round, and up to 220.6 s with three rounds (all including collection).
 Expected status: `awaiting_approval` (`review_failed` if the Reviewer still fails after 3 rounds).
 Then check the output in the data bucket:
 
