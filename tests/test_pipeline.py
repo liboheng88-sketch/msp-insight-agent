@@ -229,3 +229,38 @@ def test_chinese_dates_and_savings_plans_name_are_not_claims():
     store = EvidenceStore("demo-a", "2026-11")
     analyze(make_bundle(), store, now=NOW)
     assert review("2026 年 11 月报告。\n\n### 2.4 节省计划与预留实例覆盖率\n\n见下表。", [], store, {}).passed
+
+
+def test_r11_rejects_tokens_used_as_citations():
+    store = EvidenceStore("demo-a", "2026-11")
+    a = analyze(make_bundle(), store, now=NOW)
+    t = a.metrics["iam_console_no_mfa"].evidence_id
+    for bad in (f"[[ev:{t}]] 确认，上述控制台用户仍未注册 MFA 设备。",
+                f"| 4 | 启用 GuardDuty | P2 | 2026-11-15 | 待确认 | [[ev:{t}]] 确认检测器仍未启用 |",
+                f"[[ev:{t}]] 和 [[ev:{t}]] 显示覆盖率仍为零。",
+                f"[[ev:{t}]] confirms that MFA is still missing."):
+        assert "R11" in [i["rule"] for i in review(bad, [], store, {}).issues], bad
+    assert review(f"共有 [[ev:{t}]] 名控制台用户未启用 MFA。", [], store, {}).passed
+
+
+def test_last_period_counts_are_evidence_and_r10_checks_them():
+    from msp_insight.pipeline import _register_previous_counts, _register_rec_counts
+    store = EvidenceStore("demo-a", "2026-11")
+    a = analyze(make_bundle(), store, now=NOW)
+    tracked = [{"title": "Delete volumes", "status": "partially_done"}, {"title": "Enable MFA", "status": "manual"},
+               {"title": "Enable GuardDuty", "status": "manual"}]
+    _register_previous_counts(a, store, tracked)
+    _register_rec_counts(a, store, [Recommendation("x", ["vol-0aaa1111"], "customer", "2026-12-15", "P1", [])])
+    m = {k: (a.metrics[k].evidence_id, a.metrics[k].value) for k in a.metrics if k.startswith("prev_rec_")}
+    assert {k: v for k, (_, v) in m.items()} == {"prev_rec_total": "3", "prev_rec_done": "0",
+                                                 "prev_rec_partially_done": "1", "prev_rec_open": "0",
+                                                 "prev_rec_manual": "2"}
+    prev, cur = m["prev_rec_total"][0], a.metrics["rec_total"].evidence_id
+    assert review(f"上期共提出 [[ev:{prev}]] 条建议，其中 [[ev:{m['prev_rec_partially_done'][0]}]] 条已部分完成。",
+                  [], store, {}).passed
+    assert review(f"上期共提出 [[ev:{cur}]] 条建议。", [], store, {}).issues[0]["rule"] == "R10"
+    assert review(f"本期共提出 [[ev:{prev}]] 条建议。", [], store, {}).issues[0]["rule"] == "R10"
+    empty = EvidenceStore("demo-a", "2026-11")
+    a2 = analyze(make_bundle(), empty, now=NOW)
+    _register_previous_counts(a2, empty, [])
+    assert not any(k.startswith("prev_rec_") for k in a2.metrics)

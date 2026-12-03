@@ -48,6 +48,21 @@ def _register_rec_counts(analysis: AnalysisResult, store: EvidenceStore, recs: l
             raw_ref="pipeline:advisor", raw=[r.title for r in recs])
 
 
+def _register_previous_counts(analysis: AnalysisResult, store: EvidenceStore, tracked: list[dict]) -> None:
+    """Last period's recommendation counts by tracking status, so the Writer never borrows this period's count."""
+    if not tracked:
+        return
+    counts = {"prev_rec_total": len(tracked)}
+    for status in ("done", "partially_done", "open", "manual"):
+        counts[f"prev_rec_{status}"] = sum(1 for t in tracked if t.get("status") == status)
+    for metric, n in counts.items():
+        analysis.metrics[metric] = store.add(
+            prefix="prev", metric=metric, value=n, unit="count", source={"dataset": "tracking", "ref": "memory"},
+            derivation="count(last period's recommendations)" if metric == "prev_rec_total"
+            else f"count(last period's recommendations where status == {metric[len('prev_rec_'):]})",
+            raw_ref="pipeline:tracking", raw=[[t.get("title"), t.get("status")] for t in tracked])
+
+
 def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_root: Path | None = None,
                advisor: Callable = agents_mod.run_advisor, writer: Callable = agents_mod.run_writer) -> JobResult:
     t: dict[str, int] = {}
@@ -60,6 +75,7 @@ def run_report(bundle: RawBundle, tracker: Tracker, customer_label: str, out_roo
 
     previous = tracker.load(bundle.tenant_id, bundle.period)
     tracked = evaluate_previous(previous, bundle)
+    _register_previous_counts(analysis, store, tracked)
     _, _, next_start = period_bounds(bundle.period)
 
     t0 = time.monotonic(); recs = advisor(analysis, store, tracked, next_start); lap("advisor", t0)

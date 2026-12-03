@@ -1,7 +1,7 @@
 """Reviewer rules (deterministic) and renderer.
 
 Writer output is Markdown in which every number is a token ``[[ev:<id>]]``.
-Rules R1-R8 are from the design doc; R7 (Bedrock Guardrails) runs in AWS only.
+Implemented here: R1, R2, R5, R6, R8, R9, R10, R11. R7 (Bedrock Guardrails) runs in AWS only.
 """
 
 from __future__ import annotations
@@ -12,6 +12,10 @@ from dataclasses import dataclass, field
 from .evidence import EvidenceStore
 
 TOKEN = re.compile(r"\[\[ev:([A-Za-z0-9\-]+)\]\]")
+# R11: a token renders as its value, so "[[ev:x]] 确认……" reads "6 确认……" in the customer report
+CITATION = re.compile(
+    r"\[\[ev:[A-Za-z0-9\-]+\]\](?:\s*(?:和|、|与|及|以及|，|,|and)\s*\[\[ev:[A-Za-z0-9\-]+\]\])*\s*"
+    r"(?:确认|显示|表明|证实|说明|指出|反映|(?:confirms?|shows?|indicates?|demonstrates?)\b)", re.I)
 # things that legitimately contain digits but are not report figures
 ALLOWED_DIGIT_PATTERNS = [  # order matters: longer constructs first
     re.compile(r"\bP[1-3](?:-\d{1,2})?\b"),                             # priority labels: P1, P1-01
@@ -111,11 +115,25 @@ def review(draft: str, recommendations: list[Recommendation], store: EvidenceSto
     for exc in sorted(set(re.findall(r"\b[A-Z][A-Za-z]+Exception\b", narrative))):
         res.add("R6", f"raw API error name in narrative: {exc} (the system appendix explains missing data)", "writer")
 
-    # R10: a count of recommendations must cite a rec_* token, not some other number
-    for ev_id in re.findall(r"\[\[ev:([A-Za-z0-9\-]+)\]\]\s*(?:项|条)[^。\n]{0,8}建议", narrative):
-        ev = store.get(ev_id)
-        if ev and not ev.metric.startswith("rec_"):
-            res.add("R10", f"token {ev_id} ({ev.metric}) used as a recommendation count", "writer")
+    # R10: a count of recommendations must cite a recommendation-count token: rec_* for this period,
+    # prev_rec_* when the clause is about last period (上期)
+    for m in re.finditer(r"\[\[ev:([A-Za-z0-9\-]+)\]\]\s*(?:项|条)[^。\n]{0,8}建议", narrative):
+        ev = store.get(m.group(1))
+        if not ev:
+            continue
+        about_previous = "上期" in narrative[max(0, m.start() - 12): m.start()]
+        want = "prev_rec_" if about_previous else "rec_"
+        if not ev.metric.startswith(want):
+            res.add("R10", f"token {m.group(1)} ({ev.metric}) used as a {'last-period ' if about_previous else ''}"
+                           f"recommendation count; use a {want}* token", "writer")
+
+    # R11: tokens are values, never citations or sentence subjects
+    for line_no, line in enumerate(narrative.splitlines(), 1):
+        m = CITATION.search(line)
+        if m:
+            res.add("R11", f"line {line_no}: evidence token used as a citation («{m.group(0)}» renders as a bare "
+                           "number before a verb); state the value in the sentence instead, e.g. "
+                           "共有 [[ev:x]] 名控制台用户未启用 MFA", "writer")
 
     # R8: actionable recommendations
     for i, r in enumerate(recommendations, 1):

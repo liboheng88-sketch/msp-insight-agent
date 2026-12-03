@@ -69,7 +69,10 @@ Produce prioritized, actionable recommendations:
 - P1 = security high severity or largest cost impact; P2 = medium; P3 = hygiene.
 - Carry forward still-open recommendations from last period instead of duplicating them.
 - Never recommend destructive actions as automatic; phrase them as actions for the owner to confirm.
-- rationale must not contain digits; refer to figures as [[ev:<id>]].
+- rationale must not contain digits; write each figure as its token inside a plain sentence, for example
+  "There are [[ev:<id>]] console users without MFA". A token is replaced by its value in the report, so never
+  use a token as a citation or as the subject of a verb ("[[ev:<id>]] confirms/shows ..." reads "6 confirms ...").
+- title states the action only (e.g. "Purchase a Compute Savings Plan"); put the expected benefit in rationale.
 - Do not create recommendations about our own data collection (e.g. a report that was still generating).
 - Do not recommend buying a support plan or any product only because a data source was unavailable.
 - A savings figure may only come from sp_rec_* evidence; otherwise describe the action without an amount.
@@ -107,8 +110,14 @@ Hard rules:
   * If GuardDuty is not enabled, say so; never describe zero findings as a good security posture.
 - Write counts as plain sentences ("共有 [[ev:x]] 台"); never start a sentence with a token and never leave a
   token dangling after a word.
+- A token is replaced by its value, so it is never a citation: do not write "[[ev:x]] 确认/显示/表明……"
+  (it reads "6 确认……"). Write the fact itself: "共有 [[ev:x]] 名控制台用户未启用 MFA". The RECOMMENDATIONS
+  rationale may use citation style; rewrite it, do not copy it.
 - A token means exactly its metric. Never reuse a token for a different quantity. For the number of
-  recommendations use rec_total / rec_p1 / rec_p2 / rec_p3.
+  recommendations use rec_total / rec_p1 / rec_p2 / rec_p3; for last period's recommendations use
+  prev_rec_total / prev_rec_done / prev_rec_partially_done / prev_rec_open / prev_rec_manual.
+- In the 上期建议跟踪 table, write each title as the action only (购买 Compute Savings Plan), without the
+  expected benefit (以降低计算费用); the status column uses the given status, the note column states facts.
 - Never write API error names (anything ending in Exception); just say the data is not available this period.
 - Allowed non-figure digits: priority labels (P1, P1-01), 建议 1, numbered headings (### 2.1), section references
   (见第三节 3.1), dates, AWS resource ids, IAM user names and service names exactly as they appear in FACTS.
