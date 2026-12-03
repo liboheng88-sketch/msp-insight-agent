@@ -63,7 +63,7 @@ Resources:
             Statement:
               - Sid: ReadWriteJobs
                 Effect: Allow
-                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Action: [s3:GetObject, s3:PutObject]
                 Resource:
                   - !Sub "arn:${AWS::Partition}:s3:::${CodeBucket}/jobs/*"
               - Sid: ReadReports

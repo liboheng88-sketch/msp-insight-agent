@@ -8,10 +8,15 @@ Routes
   GET  /api/config                          public: Cognito ids for the login form
   GET  /api/tenants?period=YYYY-MM          tenants with the status of that period
   POST /api/jobs            {tenant_id, period}   start a report (async)
-  GET  /api/jobs/{tenant}/{period}          job record, token draft, evidence, approval
-  POST /api/jobs/{tenant}/{period}/approve  {comment}   tam only
+  GET  /api/jobs/{tenant}/{period}          job record, token draft, evidence, approval, job_version
+  POST /api/jobs/{tenant}/{period}/approve  {comment, job_version}   tam only
 
 Roles (Cognito groups): tam = full access; judge = demo-* tenants only, may not approve.
+
+An approval is bound to one version of job.json (S3 VersionId; the bucket is versioned). Any new run,
+whoever starts it (console, scheduler, CLI), writes a new version, so an earlier approval no longer
+counts and the report must be approved again. The approve request carries the version the reviewer
+opened; if the report changed since, it is refused.
 """
 
 from __future__ import annotations
@@ -70,24 +75,55 @@ def _put(key: str, obj) -> None:
                   ContentType="application/json", ServerSideEncryption="AES256")
 
 
+def _get_versioned(key: str) -> tuple[dict | None, str | None, str | None]:
+    """(parsed JSON, version, last-modified ISO time). Version is the S3 VersionId, or the ETag if unversioned."""
+    try:
+        r = s3.get_object(Bucket=BUCKET, Key=key)
+    except s3.exceptions.NoSuchKey:
+        return None, None, None
+    version = r.get("VersionId") or str(r.get("ETag", "")).strip('"') or None
+    modified = r["LastModified"].astimezone(timezone.utc).isoformat(timespec="seconds")
+    return json.loads(r["Body"].read().decode()), version, modified
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _status(tenant_id: str, period: str) -> dict:
+def _load(tenant_id: str, period: str) -> dict:
     base = f"{tenant_id}/{period}"
-    st = _get(f"jobs/{base}/status.json") or {}
-    job = _get(f"jobs/{base}/job.json")
+    job, version, modified = _get_versioned(f"jobs/{base}/job.json")
     appr = _get(f"jobs/{base}/approval.json")
-    state = st.get("state") or (job.get("status") if job else "none")
-    if state not in ("running", "failed") and job:
-        state = "approved" if appr else job.get("status", state)
-    summary = {"tenant_id": tenant_id, "period": period, "state": state, "started_at": st.get("started_at"),
-               "finished_at": st.get("finished_at"), "elapsed_s": st.get("elapsed_s"), "error": st.get("error")}
+    valid = bool(appr and version and appr.get("job_version") == version)
+    return {"status": _get(f"jobs/{base}/status.json") or {}, "job": job, "version": version,
+            "job_finished_at": (job or {}).get("finished_at") or modified,
+            "approval": appr if valid else None, "superseded_approval": appr if appr and not valid else None}
+
+
+def _summary(tenant_id: str, period: str, rec: dict) -> dict:
+    st, job = rec["status"], rec["job"]
+    # status.json is written by console and scheduler runs only; a run started elsewhere (CLI) leaves the
+    # previous run's status behind, so a job record newer than the status file describes the latest run.
+    st_time = st.get("started_at") if st.get("state") == "running" else st.get("finished_at") or st.get("started_at")
+    job_is_newer = bool(job and rec["job_finished_at"] and (not st_time or rec["job_finished_at"] > st_time))
+    if job_is_newer:
+        state = "approved" if rec["approval"] else job.get("status", "none")
+        times = {"started_at": job.get("started_at"), "finished_at": rec["job_finished_at"],
+                 "elapsed_s": job.get("elapsed_s"), "error": None}
+    else:
+        state = st.get("state") or "none"
+        if state not in ("running", "failed") and job:
+            state = "approved" if rec["approval"] else job.get("status", state)
+        times = {k: st.get(k) for k in ("started_at", "finished_at", "elapsed_s", "error")}
+    summary = {"tenant_id": tenant_id, "period": period, "state": state, **times}
     if job:
         summary.update(rounds=job.get("rounds"), recommendations=len(job.get("recommendations") or []),
                        collection_mode=job.get("collection_mode"))
     return summary
+
+
+def _status(tenant_id: str, period: str) -> dict:
+    return _summary(tenant_id, period, _load(tenant_id, period))
 
 
 # ---------------------------------------------------------------- worker (async self-invocation)
@@ -95,8 +131,8 @@ def _status(tenant_id: str, period: str) -> dict:
 def _work(event) -> dict:
     tenant_id, period, user = event["tenant_id"], event["period"], event.get("user", "")
     base = f"{tenant_id}/{period}"
-    t0 = time.monotonic()
-    _put(f"jobs/{base}/status.json", {"state": "running", "started_at": _now(), "started_by": user})
+    t0, started = time.monotonic(), _now()
+    _put(f"jobs/{base}/status.json", {"state": "running", "started_at": started, "started_by": user})
     try:
         client = boto3.client("bedrock-agentcore", region_name=REGION,
                               config=Config(read_timeout=880, connect_timeout=10, retries={"max_attempts": 2}))
@@ -106,11 +142,12 @@ def _work(event) -> dict:
             payload=json.dumps({"tenant_id": tenant_id, "period": period}).encode())
         result = json.loads(resp["response"].read().decode())
         state = result.get("status", "done")
-        _put(f"jobs/{base}/status.json", {"state": state, "started_at": _now(), "finished_at": _now(),
+        _put(f"jobs/{base}/status.json", {"state": state, "started_at": started, "finished_at": _now(),
                                           "elapsed_s": round(time.monotonic() - t0, 1), "started_by": user})
     except Exception as e:  # noqa: BLE001 - surface the failure in the console
         _put(f"jobs/{base}/status.json", {"state": "failed", "error": f"{type(e).__name__}: {e}"[:500],
-                                          "finished_at": _now(), "elapsed_s": round(time.monotonic() - t0, 1)})
+                                          "started_at": started, "finished_at": _now(),
+                                          "elapsed_s": round(time.monotonic() - t0, 1), "started_by": user})
     return {"ok": True}
 
 
@@ -129,8 +166,7 @@ def _schedule(context) -> dict:
     period = previous_month()
     started = []
     for t in list_tenants():
-        st = _get(f"jobs/{t['tenant_id']}/{period}/status.json") or {}
-        if st.get("state") == "running":
+        if _status(t["tenant_id"], period)["state"] == "running":
             continue
         boto3.client("lambda", region_name=REGION).invoke(
             FunctionName=context.invoked_function_arn, InvocationType="Event",
@@ -173,10 +209,9 @@ def handler(event, context):
             return _resp(400, {"error": "tenant_id or period invalid"})
         if not _allowed(role, tenant_id):
             return _resp(403, {"error": "tenant not allowed for this role"})
-        if (_get(f"jobs/{tenant_id}/{period}/status.json") or {}).get("state") == "running":
+        if _status(tenant_id, period)["state"] == "running":
             return _resp(409, {"error": "a report for this tenant and period is already running"})
-        # a new run supersedes the previous approval (the versioned bucket keeps its history)
-        s3.delete_object(Bucket=BUCKET, Key=f"jobs/{tenant_id}/{period}/approval.json")
+        # no need to clear the approval: the new run writes a new job.json version, which voids it
         boto3.client("lambda", region_name=REGION).invoke(
             FunctionName=context.invoked_function_arn, InvocationType="Event",
             Payload=json.dumps({"__worker__": True, "tenant_id": tenant_id, "period": period, "user": user}).encode())
@@ -192,19 +227,26 @@ def handler(event, context):
         if approve and method == "POST":
             if role != "tam":
                 return _resp(403, {"error": "only the account team (tam) can approve"})
-            job = _get(f"jobs/{base}/job.json")
+            rec = _load(tenant_id, period)
+            job = rec["job"]
             if not job or job.get("status") != "awaiting_approval":
                 return _resp(409, {"error": "report is not awaiting approval"})
-            comment = (json.loads(event.get("body") or "{}").get("comment") or "")[:2000]
-            appr = {"approved_by": user, "approved_at": _now(), "comment": comment}
+            body = json.loads(event.get("body") or "{}")
+            if body.get("job_version") != rec["version"]:
+                return _resp(409, {"error": "the report changed after you opened it; reload and review it again"})
+            if rec["approval"]:
+                return _resp(409, {"error": "this version of the report is already approved"})
+            appr = {"approved_by": user, "approved_at": _now(), "comment": (body.get("comment") or "")[:2000],
+                    "job_version": rec["version"], "report_finished_at": rec["job_finished_at"]}
             _put(f"jobs/{base}/approval.json", appr)
             return _resp(200, appr)
         if method == "GET" and not approve:
-            job = _get(f"jobs/{base}/job.json")
+            rec = _load(tenant_id, period)
             return _resp(200, {
-                "summary": _status(tenant_id, period), "role": role,
-                "job": job, "draft": _get(f"reports/{base}/draft.md", as_json=False),
+                "summary": _summary(tenant_id, period, rec), "role": role,
+                "job": rec["job"], "job_version": rec["version"],
+                "draft": _get(f"reports/{base}/draft.md", as_json=False),
                 "evidence": _get(f"evidence/{base}/evidence.json"),
-                "approval": _get(f"jobs/{base}/approval.json"),
+                "approval": rec["approval"], "superseded_approval": rec["superseded_approval"],
             })
     return _resp(404, {"error": "not found"})

@@ -16,7 +16,9 @@ import json
 import os
 import re
 import tempfile
+import time
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 import boto3
@@ -31,6 +33,10 @@ app = BedrockAgentCoreApp()
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 TENANT_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def upload(bucket: str, key: str, body: str, content_type: str) -> str:
@@ -54,6 +60,7 @@ def invoke(payload: dict) -> dict:
     tenant_id, period = payload.get("tenant_id", ""), payload.get("period", "")
     if not TENANT_RE.match(tenant_id) or not PERIOD_RE.match(period):
         return {"status": "bad_request", "detail": "tenant_id or period invalid"}
+    t0, started_at = time.monotonic(), _now()
     cfg, _ = load_tenant(tenant_id)
     bundle, mode = collect(tenant_id, period)
 
@@ -64,6 +71,8 @@ def invoke(payload: dict) -> dict:
 
     record = {
         "tenant_id": job.tenant_id, "period": job.period, "status": job.status, "rounds": job.rounds,
+        # whole run including collection, so the console shows the same figure however the run was started
+        "started_at": started_at, "finished_at": _now(), "elapsed_s": round(time.monotonic() - t0, 1),
         "collection_mode": mode, "issues": job.review.issues, "review_history": job.review_history,
         "timings_ms": job.timings_ms, "recommendations": [asdict(r) for r in job.recommendations],
         "tracked_previous": job.tracked_previous, "unavailable": job.analysis.unavailable,

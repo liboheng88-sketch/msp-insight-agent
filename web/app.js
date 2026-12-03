@@ -145,9 +145,11 @@ function renderTracking(job) {
 }
 
 function renderApproval(d) {
-  const a = d.approval;
+  const a = d.approval, old = d.superseded_approval;
   $("approval").replaceChildren(a ? el("p", {}, `Approved by ${a.approved_by} at ${a.approved_at}`, a.comment ? el("div", { class: "hint" }, a.comment) : "")
-                                 : el("p", { class: "hint" }, "Not approved yet."));
+    : el("p", { class: "hint" }, "Not approved yet.",
+        old ? el("div", {}, `An earlier version of this report was approved by ${old.approved_by} at ${old.approved_at}. ` +
+                            "That approval does not carry over to this version.") : ""));
   const can = d.role === "tam" && d.job?.status === "awaiting_approval" && !a;
   $("approve").disabled = !can;
   $("approve-msg").textContent = d.role !== "tam" ? "Only the account team (tam role) can approve." : "";
@@ -157,7 +159,7 @@ async function approve() {
   const t = state.detail.summary.tenant_id;
   try {
     await api(`/api/jobs/${encodeURIComponent(t)}/${encodeURIComponent(state.period)}/approve`,
-      { method: "POST", body: JSON.stringify({ comment: $("approve-comment").value }) });
+      { method: "POST", body: JSON.stringify({ comment: $("approve-comment").value, job_version: state.detail.job_version }) });
     openDetail(t);
   } catch (e) { $("approve-msg").textContent = e.message; }
 }
