@@ -9,7 +9,7 @@ All resources carry the tags `name=hackthon`, `owner=liboheng` (CloudFormation s
 | Stack: Gateway tools Lambda + Gateway role | `msp-insight-gateway` → Lambda `msp-insight-tools` |
 | Stack: web console | `msp-insight-web` → Lambda `msp-insight-api`, HTTP API `msp-insight-api`, CloudFront `E10M2BH2CCOH9Z`, Cognito pool `us-east-1_lV8cGIJOS`, schedule `msp-insight-monthly-reports` |
 | Data bucket | `msp-insight-577823079867-use1` (`artifacts/`, `web/`, `reports/`, `evidence/`, `jobs/`) |
-| AgentCore Runtime | `msp_insight_agent-3B7LBzEmSr` (version 7: Gateway collection, Guardrail `xbfb5idnbsvx` v1) |
+| AgentCore Runtime | `msp_insight_agent-3B7LBzEmSr` (version 8: Gateway collection, Guardrail `xbfb5idnbsvx` v1, job record carries start/finish/elapsed) |
 | AgentCore Memory | `msp_insight_memory-J56Elc5RYL` |
 | AgentCore Gateway | `msp-insight-gateway-idrosovvmq` (MCP, AWS_IAM inbound auth), target `CollectorTarget` (`1KBKMJY1DS`) |
 | AgentCore Policy engine | `msp_insight_policy_engine-u5zw3cip6v`, ENFORCE; active policy `permit_readonly_tools_v2-ijkownmpyk` (failed draft `permit_readonly_tools-pz3cuksx6l` is inert) |
