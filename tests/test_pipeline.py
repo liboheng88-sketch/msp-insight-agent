@@ -264,3 +264,16 @@ def test_last_period_counts_are_evidence_and_r10_checks_them():
     a2 = analyze(make_bundle(), empty, now=NOW)
     _register_previous_counts(a2, empty, [])
     assert not any(k.startswith("prev_rec_") for k in a2.metrics)
+
+
+def test_sp_recommendation_lookback_is_evidence():
+    b = make_bundle()
+    b.put("ce_sp_recommendation", {"SavingsPlansPurchaseRecommendation": {
+        "LookbackPeriodInDays": "THIRTY_DAYS", "SavingsPlansPurchaseRecommendationSummary": {
+            "EstimatedMonthlySavingsAmount": "42.5", "HourlyCommitmentToPurchase": "0.25"}}}, "fixture:rec")
+    store = EvidenceStore("demo-a", "2026-11")
+    a = analyze(b, store, now=NOW)
+    lb = a.metrics["sp_rec_lookback_days"]
+    assert (lb.display(), lb.unit) == ("30", "days")
+    assert review(f"该推荐基于近 [[ev:{lb.evidence_id}]] 天的用量。", [], store, {}).passed
+    assert review("该推荐基于近 30 天的用量。", [], store, {}).issues[0]["rule"] == "R1"

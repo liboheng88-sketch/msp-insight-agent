@@ -14,6 +14,7 @@ from .collectors import RawBundle
 from .evidence import Evidence, EvidenceStore
 
 KEY_MAX_AGE_DAYS = 90
+LOOKBACK_DAYS = {"SEVEN_DAYS": 7, "THIRTY_DAYS": 30, "SIXTY_DAYS": 60}  # Cost Explorer LookbackPeriodInDays
 
 
 @dataclass
@@ -107,7 +108,7 @@ def analyze_cost(bundle: RawBundle, store: EvidenceStore, out: AnalysisResult, t
             out.unavailable["ce_sp_recommendation"] = "no recommendation returned"
         else:
             src = _src(bundle, "ce_sp_recommendation")
-            basis = "AWS Cost Explorer Compute Savings Plans recommendation, 1-year, no upfront, 30-day lookback"
+            basis = "AWS Cost Explorer Compute Savings Plans recommendation, 1-year, no upfront"
             for key, metric, unit in (("EstimatedMonthlySavingsAmount", "sp_rec_monthly_savings", "USD"),
                                       ("HourlyCommitmentToPurchase", "sp_rec_hourly_commitment", "USD"),
                                       ("EstimatedSavingsPercentage", "sp_rec_savings_pct", "percent")):
@@ -115,6 +116,12 @@ def analyze_cost(bundle: RawBundle, store: EvidenceStore, out: AnalysisResult, t
                     out.metrics[metric] = store.add(prefix="sp", metric=metric, value=Decimal(summ[key]), unit=unit,
                                                     source=src, derivation=f"{basis}: {key}",
                                                     raw_ref=bundle.refs["ce_sp_recommendation"], raw=rec)
+            # the look-back window is a figure too; the Writer must cite it instead of typing "30"
+            lookback = LOOKBACK_DAYS.get((rec.get("SavingsPlansPurchaseRecommendation") or {}).get("LookbackPeriodInDays"))
+            if lookback:
+                out.metrics["sp_rec_lookback_days"] = store.add(
+                    prefix="sp", metric="sp_rec_lookback_days", value=lookback, unit="days", source=src,
+                    derivation=f"{basis}: LookbackPeriodInDays", raw_ref=bundle.refs["ce_sp_recommendation"], raw=rec)
 
     for name, path, metric in (
         ("ce_sp_coverage", ("SavingsPlansCoverages", 0, "Coverage", "CoveragePercentage"), "sp_coverage_pct"),

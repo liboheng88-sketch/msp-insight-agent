@@ -118,6 +118,9 @@ Hard rules:
   prev_rec_total / prev_rec_done / prev_rec_partially_done / prev_rec_open / prev_rec_manual.
 - In the 上期建议跟踪 table, write each title as the action only (购买 Compute Savings Plan), without the
   expected benefit (以降低计算费用); the status column uses the given status, the note column states facts.
+- Never copy a digit from a title, rationale or derivation. Use the matching token instead (the 90-day
+  threshold is iam_key_max_age_days, the recommendation look-back window is sp_rec_lookback_days) or leave the
+  number out ("轮换超龄访问密钥").
 - Never write API error names (anything ending in Exception); just say the data is not available this period.
 - Allowed non-figure digits: priority labels (P1, P1-01), 建议 1, numbered headings (### 2.1), section references
   (见第三节 3.1), dates, AWS resource ids, IAM user names and service names exactly as they appear in FACTS.
